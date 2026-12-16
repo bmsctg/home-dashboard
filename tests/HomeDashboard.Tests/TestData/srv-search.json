@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "address": "EXEMPELVÄGEN 1, TUNGELSTA",
+      "containers": [
+        { "contentType": "Restavfall", "calendars": [ { "startDate": "2026-12-16" } ] }
+      ]
+    },
+    {
+      "address": "EXEMPELVÄGEN 10, TUNGELSTA",
+      "containers": [
+        {
+          "contentType": "Kärl 370 liter fyrfack kärl 1",
+          "calendars": [ { "startDate": "2026-12-08" }, { "startDate": "2026-12-22" }, { "startDate": "2027-01-05" } ]
+        },
+        {
+          "contentType": "Kärl 370 liter fyrfack kärl 2",
+          "calendars": [ { "startDate": "2027-01-12" }, { "startDate": "2026-12-29" } ]
+        },
+        {
+          "contentType": "Matavfall",
+          "calendars": [ { "startDate": "2026-12-15" }, { "startDate": "2026-12-22" }, { "startDate": "not-a-date" } ]
+        }
+      ]
+    }
+  ]
+}

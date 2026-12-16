@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0f12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Home</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="clock">
+      <div id="time" class="time">--:--</div>
+      <div id="date" class="date"></div>
+    </div>
+    <div id="sun" class="sun"></div>
+    <div id="prayer" class="prayer" aria-label="Prayer times today"></div>
+    <div id="weather-now" class="weather-now"></div>
+    <div id="connection" class="connection" title="Connecting" aria-label="Connection status"></div>
+  </header>
+
+  <div id="problem" class="problem" role="alert" hidden></div>
+  <noscript><div class="problem">This dashboard needs JavaScript.</div></noscript>
+  <section id="alerts" class="alerts" aria-live="polite"></section>
+
+  <main class="grid">
+    <article class="tile tile-transit" data-widget="transit">
+      <h2>🚆 Departures</h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-calendar" data-widget="calendar">
+      <h2>📅 Calendar</h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-weather" data-widget="weather">
+      <h2>🌦️ Weather <span class="source">SMHI</span></h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-price" data-widget="electricity-price">
+      <h2>💡 Electricity price</h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-reminders" data-widget="reminders">
+      <h2>✅ Reminders</h2>
+      <div class="body"></div>
+      <form id="reminder-form" class="reminder-form" autocomplete="off">
+        <input name="text" maxlength="200" placeholder="Add a reminder" required aria-label="Reminder text">
+        <input name="due" type="date" aria-label="Due date">
+        <button type="submit">Add</button>
+      </form>
+    </article>
+
+    <article class="tile tile-consumption" data-widget="consumption">
+      <h2>⚡ Power use</h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-waste" data-widget="waste">
+      <h2>🗑️ Waste collection</h2>
+      <div class="body"></div>
+    </article>
+
+    <article class="tile tile-camera" data-widget="camera">
+      <h2>📷 Camera</h2>
+      <div class="body"></div>
+    </article>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script src="lib/signalr.min.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

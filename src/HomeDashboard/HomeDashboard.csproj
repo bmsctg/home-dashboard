@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>HomeDashboard</RootNamespace>
+    <AssemblyName>HomeDashboard</AssemblyName>
+    <UserSecretsId>home-dashboard</UserSecretsId>
+    <!-- Hosted by Kestrel as a Windows service, never IIS. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Ical.Net" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HomeDashboard.Tests" />
+  </ItemGroup>
+
+</Project>

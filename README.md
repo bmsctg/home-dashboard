@@ -1,0 +1,343 @@
+# Home dashboard
+
+A self-hosted dashboard for the TV and phones: SL departures, calendar, SMHI weather, electricity spot prices with
+the cheapest hours, reminders, power use, waste collection, a camera tile, sunrise and sunset, the week number,
+alert banners and night dimming. It runs as a Windows service on the same laptop as the TV MCP server, and Claude can
+put it on the TV with the `show_dashboard` tool.
+
+![layout](docs/tv.png)
+
+## What is on it
+
+| Tile | Source | Key needed | Refresh |
+| --- | --- | --- | --- |
+| Departures | SL Transport API (Trafiklab), `transport.integration.sl.se/v1` | No | 30 s |
+| Weather | SMHI open data, point forecast SNOW1gv1 (`snow1g/version/1`) | No | 15 min |
+| Calendar | Private iCal (ICS) links from Outlook and Google | The link is the secret | 10 min |
+| Electricity price | elprisetjustnu.se, Nord Pool day-ahead, 15-minute prices averaged per hour | No | 5 min |
+| Reminders | Local JSON file, editable from the phone and by Claude | No | on change |
+| Power use | HomeWizard P1 meter on the LAN (`/api/v1/data`): now, today, this week, this month | No | 10 s |
+| Waste collection | SRV återvinning pickup calendar by address (Exempelvägen 10, Tungelsta), or manual schedules | No | 1 h |
+| Camera | Any JPEG snapshot URL (go2rtc for RTSP cameras), proxied by the server | Depends | 5 s |
+| Header | Clock, date, ISO week, sunrise and sunset (computed locally), current weather | No | 1 min |
+| Prayer times | Today's times from IFIS (islamiskaforbundet.se/bonetider) in the header, current prayer highlighted | No | 1 min (page re-read every 6 h) |
+| Alerts | Rules over the other tiles: cancelled or late trains, expensive power now or soon, cheapest window starting, frost, severe weather, bins tomorrow, overdue reminders | No | 30 s |
+
+Night mode dims the screen between `Display:NightStart` and `Display:NightEnd` (22:30–06:30 by default) and hides the
+camera. `?night=off` disables it for one screen.
+
+## Design
+
+```
+                       ┌──────────────── HomeDashboard (Windows service, :5124) ─────────────────┐
+ SL / SMHI / elpris /  │  IWidgetProvider (one per tile) ──► WidgetRefreshService ──► IWidgetStore │
+ ICS / meter / camera ─┼─►  Transit, Weather, Calendar,      (loop per provider,     (latest       │
+                       │    ElectricityPrice, Consumption,    timeout, stale-on-      snapshot)    │
+                       │    Reminders, Waste, Camera,         error, on-demand            │        │
+                       │    Today, Alerts (IAlertRule[])      trigger)                    ▼        │
+                       │                                                  IWidgetPublisher (SignalR)│
+                       │  REST: /api/widgets, /api/reminders, /api/camera/snapshot   /hubs/dashboard│
+                       │  NetworkAccessMiddleware: loopback, LAN, Tailscale only                    │
+                       └──────────────────────────────────────────────────────────────────────────┘
+                                ▲ reminders API (localhost)                     ▲ http://<laptop-ip>:5124/?view=tv
+                       TvMcp server: show_dashboard, add/list/complete_reminder ─┘ via adb "am start"
+```
+
+- **One provider per source** (`IWidgetProvider`). A provider only fetches and shapes data. It never schedules,
+  caches or pushes; `WidgetRefreshService` does that for all of them. Adding a tile is one class plus one line in
+  `Hosting/ServiceCollectionExtensions.cs`.
+- **Failure isolation.** Each provider has its own loop and timeout. A failed refresh keeps the last good data,
+  marks the tile *stale* with a short reason, and never affects other tiles. Missing configuration shows a
+  *not configured* tile that says which setting to add. Within transit and calendar, one bad stop or feed does not
+  hide the others.
+- **Push, not poll.** Browsers connect to a SignalR hub, get every cached snapshot on connect, then each change.
+  They reconnect with backoff, and the TV page reloads itself once a day.
+- **Pure logic is separate from I/O**: price analysis (`PriceAnalyzer`), SMHI parsing and condensing, ICS expansion,
+  SL mapping, the solar calculator and the alert rules are static or stateless and fully unit-tested.
+- **Typed HTTP clients** use the standard resilience pipeline (retry, circuit breaker, timeouts) and a generic
+  User-Agent. Calendar and camera URLs are never logged, since the URL is the secret.
+- **Strategy for the meter** (`IConsumptionSource`), chosen by `Consumption:Source`.
+- **Alerts are open for extension**: implement `IAlertRule` and register it.
+
+## Prerequisites
+
+- The laptop that already runs the TV MCP server, with the .NET 10 SDK.
+- A browser on the TV. Many Android TVs ship without one: install one from the Play Store, then note its package
+  name with `C:\platform-tools\adb.exe shell pm list packages` (see [TV](#3-put-it-on-the-tv)).
+- Optional: Tailscale (already installed for the TV MCP server), for phone access away from home.
+
+## Configuration
+
+`src/HomeDashboard/appsettings.json` holds non-secret defaults. Anything can be overridden with an environment
+variable prefixed `HOMEDASH_` (use `__` for nesting), or with user secrets when running locally. The install script
+writes secrets to the service's own environment, which only admins can read.
+
+### Home and display
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `Home:Latitude` / `Home:Longitude` | `59.1027` / `18.0465` | Tungelsta. **Guess**: set your exact position for weather and sun times |
+| `Home:TimeZone` | `Europe/Stockholm` | |
+| `Display:NightStart` / `NightEnd` | `22:30` / `06:30` | Equal values turn night mode off |
+| `Display:Locale` | `sv-SE` | Date and number format in the browser |
+| `NetworkAccess:AllowedNetworks` | empty = loopback, private LANs, Tailscale | CIDR list; replaces the default when set |
+
+### Departures (SL)
+
+No key is needed: Trafiklab's SL Transport API is open. Stops are matched **by name** against SL's site list at
+startup, so you do not need to look up ids.
+
+```json
+"Transit": {
+  "Stops": [
+    { "Name": "Tungelsta", "Label": "Pendeltåg · Tungelsta", "TransportModes": [ "TRAIN" ] },
+    { "Name": "Tungelsta skola", "Label": "Buss · Tungelsta skola", "TransportModes": [ "BUS" ] }
+  ]
+}
+```
+
+- **Guess:** the SL site names `Tungelsta` (station) and `Tungelsta skola` (bus stop). If a name does not match, the
+  tile says so and lists similar names with their ids, for example `No SL stop named 'X'. Similar: Tungelsta (9xxx), …`.
+  Copy the right name, or set `SiteId` to skip the lookup.
+- `Lines` (e.g. `["43"]`) and `DirectionCode` (`1` or `2`) narrow a stop further. `MaxDepartures` defaults to 6.
+- Cancelled departures are struck through and marked *Inställd*; delays show as `+6`; disruption messages show
+  under the stop and as banners.
+
+### Weather (SMHI)
+
+No key. Uses `Home:Latitude/Longitude` and the SNOW1gv1 point forecast (the old PMP3gv2 API was retired on
+31 March 2026). `Weather:HourlyCount` and `DailyCount` control how much is shown.
+
+### Calendar (Outlook and Google)
+
+Both are read through their **private iCal links**. This needs no app registration or OAuth, and supports
+recurring events, exceptions and time zones.
+
+- **Outlook** (outlook.com or Microsoft 365, on the web): Settings → Calendar → Shared calendars →
+  *Publish a calendar* → choose the calendar and *Can view all details* → Publish → copy the **ICS** link.
+  `webcal://` links work too.
+- **Google**: Google Calendar on the web → Settings → *Settings for my calendars* → pick the calendar →
+  *Integrate calendar* → copy **Secret address in iCal format**.
+
+Pass them to the install script (`-OutlookIcsUrl`, `-GoogleIcsUrl`), or set `HOMEDASH_Calendar__Feeds__Outlook__Url` and
+`HOMEDASH_Calendar__Feeds__Google__Url`. More calendars: add any name under `Calendar:Feeds` with a `Url` and a `Color`.
+Treat these links like passwords: anyone with one can read that calendar. You can reset them from the same settings
+pages.
+
+Published feeds can lag behind the live calendar by minutes to hours (the provider decides). If that matters, the
+upgrade path is a Microsoft Graph or Google Calendar API provider behind the same tile.
+
+### Reminders
+
+Kept in `reminders.json` in the data folder (`C:\ProgramData\HomeDashboard` when installed). Three ways to use them:
+
+- **On the phone**: the form under the reminders tile; tap the circle to complete one.
+- **Through Claude**: the TV MCP connector now has `add_reminder`, `list_reminders` and `complete_reminder`, so
+  "remind me to book the laundry room on Friday" works from the Claude app.
+- **The API**: `GET/POST /api/reminders`, `POST /api/reminders/{id}/complete`, `DELETE /api/reminders/{id}`.
+
+Completed reminders are kept for a week, then pruned. Microsoft To Do or Google Tasks sync could be added later as
+another `IReminderStore`.
+
+### Electricity price (SE3)
+
+No key. Prices from elprisetjustnu.se are spot prices **without** VAT and fees; tomorrow's arrive after about 13:00.
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `ElectricityPrice:Area` | `SE3` | |
+| `IncludeVat` / `VatPercent` | `true` / `25` | Shows prices with VAT, like the supplier apps |
+| `MarkupSekPerKwh` | `0` | Add your supplier markup, energy tax and grid transfer fee per kWh to see the real price |
+| `CheapWindowHours` | `3` | Length of the "cheapest window" still ahead (washing machine, dishwasher, car) |
+| `CheapRatio` / `ExpensiveRatio` | `0.8` / `1.25` | Relative to the day's average |
+| `ExpensiveFloorSekPerKwh` | `1.0` | Never flag an hour as expensive below this |
+
+The chart shows today and tomorrow per hour: green is cheap, blue normal, red expensive, the outlined bar is now and
+the green line marks the cheapest window. Hover or tap a bar for its price.
+
+### Electricity consumption
+
+Read from your **HomeWizard P1 meter** at `192.168.0.23`. `http://192.168.0.23/api` only returns device information
+(product type, firmware, `api_version`); the readings are at **`http://192.168.0.23/api/v1/data`**
+(`active_power_w`, `total_power_import_kwh`, or the T1/T2 tariff counters on firmware that omits the total). The
+"Local API" switch in the HomeWizard Energy app must be on.
+
+```json
+"Consumption": { "Source": "HomeWizard", "HomeWizardHost": "192.168.0.23" }
+```
+
+The tile shows:
+
+- **Now**: live power every 10 seconds (shown as *exporting* if negative, e.g. with solar panels).
+- **Today**, **This week** (ISO week, from Monday) and **This month**.
+
+The meter only reports a lifetime counter, so the dashboard stores the counter at the first reading of each day in
+`meter-history.json` in the data folder and subtracts. On the first day it shows *since HH:mm*; week and month become
+complete from the first Monday and the 1st of the month after installation. Give the meter a DHCP reservation in the
+router so its address stays the same.
+
+Other meters fit behind `IConsumptionSource` the same way: Tibber Pulse (GraphQL API with a token), Homey or Home
+Assistant (their local APIs). Most grid operators have no public API.
+
+### Waste collection
+
+Collection days come from **SRV återvinning**, which collects waste in Haninge (also Huddinge, Botkyrka, Nynäshamn
+and Salem). The widget makes the same address search as SRV's page
+[När hämtar vi ditt avfall?](https://www.srvatervinning.se/avfallshamtning/nar-hamtar-vi-ditt-avfall) and shows the
+next pickup for each bin:
+
+```json
+"Waste": {
+  "Source": "Srv",
+  "Srv": { "Address": "Exempelvägen 10", "City": "TUNGELSTA" },
+  "Icons": { "kärl 1": "♻️", "kärl 2": "📦" }
+}
+```
+
+- `Address` is the street and number without postal code or city; `City` picks the right town when the street name
+  exists in several places. If SRV finds nothing, the tile says so.
+- Bin names are SRV's own, for example *Matavfall*, *Restavfall* or *Kärl 370 liter fyrfack kärl 1*. Icons are guessed
+  from the name; override them with `Icons` (keys match any part of the name).
+- A banner appears the day before and on the day.
+- No SRV account or key is needed. The endpoint is not a documented public API (it is what SRV's site and the Home
+  Assistant *waste_collection_schedule* integration use), so if SRV changes it, the tile goes stale and you can switch
+  to `"Source": "Manual"` with repeating schedules:
+
+```json
+"Waste": {
+  "Source": "Manual",
+  "Schedules": [ { "Name": "Mat & restavfall", "Icon": "🗑️", "FirstDate": "2026-12-02", "IntervalWeeks": 2 } ]
+}
+```
+
+### Prayer times (IFIS)
+
+Today's Fajr, Shuruk, Dhohr, Asr, Magrib and Isha are shown in the header next to sunrise and sunset. The prayer
+whose time has started is highlighted until the next one starts, with a countdown to the next prayer:
+
+- Fajr is current from Fajr until Shuruk. Shuruk is sunrise, not a prayer, so nothing is highlighted from Shuruk
+  until Dhohr.
+- Isha stays current through the night until the next Fajr.
+
+The times come from [Islamiska Förbundet](https://www.islamiskaforbundet.se/bonetider/). The server downloads that
+page, finds the monthly table by its column names (Dat, Fajr, Shuruk, Dhohr, Asr, Magrib, Isha), keeps the month in
+memory and reads the page again every 6 hours or when the day is missing. No key is needed.
+
+```json
+"PrayerTimes": {
+  "Url": "https://www.islamiskaforbundet.se/bonetider/",
+  "City": "Stockholm"
+}
+```
+
+`City` is only the label on the tile. Which city's table you get is decided by `Url`. Haninge is not in IFIS's city
+list, so the default page (Stockholm) is used. If IFIS gives another city its own address, put that address in `Url`.
+
+### Camera (ieGeek)
+
+**Placeholder.** Browsers cannot play RTSP, so put [go2rtc](https://github.com/AlexxIT/go2rtc) (one exe, runs as a
+service) between the camera and the dashboard:
+
+1. In go2rtc's `go2rtc.yaml`: `streams: { door: rtsp://USER:PASS@CAMERA_IP:554/<path> }`. The RTSP path depends on
+   the ieGeek model; check the camera's app or manual (many use `/live/ch0` or `/onvif1`).
+2. Set `Camera:SnapshotUrl` = `http://127.0.0.1:1984/api/frame.jpeg?src=door` (install script: `-CameraSnapshotUrl`).
+3. Optional: `Camera:LiveUrl` = go2rtc's `stream.html?src=door` page, opened when the tile is tapped.
+
+The dashboard fetches frames server-side, so camera credentials never reach the browser and the camera does not need to
+be reachable from the phone.
+
+## 1. Run it locally
+
+```powershell
+cd home-dashboard
+dotnet test                      # 119 tests, no network needed
+dotnet user-secrets --project src/HomeDashboard set "Calendar:Feeds:Outlook:Url" "https://outlook.office365.com/owa/calendar/.../reachcalendar.ics"
+dotnet user-secrets --project src/HomeDashboard set "Calendar:Feeds:Google:Url"  "https://calendar.google.com/calendar/ical/.../basic.ics"
+.\scripts\run-local.ps1
+```
+
+Open <http://127.0.0.1:5124/> (phone layout) and <http://127.0.0.1:5124/?view=tv> (TV layout).
+`.\scripts\smoke-test.ps1` prints the status of every tile.
+
+## 2. Install as a Windows service
+
+From an **elevated** PowerShell:
+
+```powershell
+.\scripts\install-service.ps1 `
+    -OutlookIcsUrl 'https://outlook.office365.com/owa/calendar/.../reachcalendar.ics' `
+    -GoogleIcsUrl  'https://calendar.google.com/calendar/ical/.../basic.ics' `
+    -TailscaleServe
+```
+
+It publishes a self-contained build to `C:\Services\HomeDashboard`, installs the `HomeDashboard` service as
+LocalService with automatic restart, stores reminders in `C:\ProgramData\HomeDashboard`, opens port 5124 in the
+firewall for the Private profile from the LAN and Tailscale only, and prints the URLs for the laptop and the TV.
+
+Change other settings by editing `C:\Services\HomeDashboard\appsettings.json` and restarting the service
+(`Restart-Service HomeDashboard`). Logs: Event Viewer → Windows Logs → Application, source `HomeDashboard`.
+Uninstall with `.\scripts\uninstall-service.ps1` (it keeps the reminders).
+
+Give the laptop a DHCP reservation in the router, so the TV's URL stays the same.
+
+## 3. Put it on the TV
+
+1. Install a browser on the TV and find its package name:
+   `C:\platform-tools\adb.exe shell pm list packages | Select-String browser`.
+2. Update the TV MCP server (copy the new `tv-mcp` build over and restart it, see below), then point it at the
+   dashboard from `tv-mcp\scripts` in an elevated PowerShell. This keeps your bearer token, path secret and apps:
+
+   ```powershell
+   .\set-dashboard.ps1 -DashboardUrl 'http://<laptop LAN IP>:5124/?view=tv' -BrowserPackage '<package from step 1>'
+   ```
+3. In the Claude app: "show the dashboard on the TV".
+
+`?view=tv` is the kiosk layout: everything fits one 16:9 screen, larger type, no cursor, no input form. To make the
+dashboard the TV's screensaver or start-up page, use a kiosk browser that supports a start URL.
+
+## 4. Use it on the phone
+
+- **At home**: `http://<laptop LAN IP>:5124/`.
+- **Away**: with `-TailscaleServe`, the dashboard is at `https://<laptop>.<tailnet>.ts.net:8443/` for devices on your
+  tailnet (install Tailscale on the phone). Check with `tailscale serve status`.
+- *Add to Home screen* in the phone browser gives it an app icon.
+
+**Never** expose the dashboard with Tailscale *Funnel* or a public tunnel: requests through a local proxy arrive from
+127.0.0.1, which the network filter allows, and the dashboard has no login. If you want it public later, put it behind
+an authenticating proxy (Cloudflare Access, or OAuth) first.
+
+## Security notes
+
+- Access is limited by client address (loopback, private LANs, Tailscale ranges), and by the firewall rule to the
+  Private profile. Anyone on the home Wi-Fi can see the dashboard and add reminders; there are no other write actions.
+- Calendar ICS links and the camera URL are secrets. They are kept in the service's registry environment, never in
+  `appsettings.json`, and never logged.
+- The TV MCP `show_dashboard` tool only opens the configured URL. The model cannot make the TV open any other page.
+- The service runs as LocalService and can write only its data folder.
+
+## Guesses to check
+
+| Guess | Where | How to fix |
+| --- | --- | --- |
+| SL site names `Tungelsta` and `Tungelsta skola` | `Transit:Stops` | The tile lists similar names and ids if one is wrong |
+| Home position 59.1027, 18.0465 | `Home` | Set your own coordinates |
+| IFIS's default page shows Stockholm's table for the current month, and Stockholm is right for Tungelsta (Haninge is not listed). Not fetched from here because the build machine cannot reach islamiskaforbundet.se | `PrayerTimes:Url`, `IfisPrayerTableParser` | Compare the header with the IFIS page on first run; if the table is not found, the strip shows the last known times and the error |
+| SMHI SNOW1gv1 parameter names (`air_temperature`, `symbol_code`, `precipitation_amount_mean`, `wind_speed_of_gust`) and that symbol codes still mean what Wsymb2 1–27 meant | `SmhiForecastParser`, `WeatherSymbols` | Check the tile on first run; a renamed field shows as `–` |
+| SL departure `forecast` query parameter (minutes ahead) | `SlTransportClient` | Unknown parameters are ignored by the API, so at worst the default window applies |
+| SRV's response shape (`results[].containers[].contentType` and `calendars[].startDate`), taken from a maintained Home Assistant integration that tests a Tungelsta address; not called from here because the build machine cannot reach srvatervinning.se | `SrvWasteScheduleSource` | Check the tile on first run; it says if the address is not found |
+| Camera | `Camera` | Placeholder until you add your camera |
+
+## Tests
+
+`dotnet test` runs 119 tests in about two seconds, with no network: fixtures in `tests/HomeDashboard.Tests/TestData`
+were captured in the shape of the real APIs for 2026-12-15 07:00 Stockholm time, and a `FakeTimeProvider` pins the
+clock. They cover SL mapping and stop lookup, SMHI parsing and daily aggregation, price analysis (VAT, markup,
+15-minute averaging, cheapest window, levels), ICS expansion with an Outlook Windows time zone, Google all-day and UTC
+events, reminders persistence, waste schedules, solar times against published tables, alert rules, the refresh loop's
+stale and not-configured handling, the network filter, and the HTTP API and SignalR hub end to end.
+
+## Adding a tile
+
+1. Write `MyThingProvider : IWidgetProvider` (key, refresh interval, `FetchAsync` returning a record).
+2. Register it in `AddDashboardWidgets`, with a typed client through `AddDashboardHttpClient` if it calls an API.
+3. Add a `<article data-widget="my-thing">` to `wwwroot/index.html` and a renderer to `wwwroot/js/dashboard.js`.

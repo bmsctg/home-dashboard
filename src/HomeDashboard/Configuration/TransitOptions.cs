@@ -1,0 +1,44 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace HomeDashboard.Configuration;
+
+/// <summary>SL real-time departures (Trafiklab "SL Transport" API, no key needed).</summary>
+public sealed class TransitOptions
+{
+    public const string SectionName = "Transit";
+
+    [Required]
+    public Uri BaseUrl { get; set; } = new("https://transport.integration.sl.se/v1/");
+
+    /// <summary>How far ahead to ask for departures.</summary>
+    [Range(10, 180)]
+    public int ForecastMinutes { get; set; } = 60;
+
+    public IList<TransitStopOptions> Stops { get; init; } = [];
+}
+
+public sealed class TransitStopOptions
+{
+    /// <summary>The SL site name, e.g. "Tungelsta". Used to look up <see cref="SiteId"/> when that is not set.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The SL site id. Optional; set it to skip the name lookup.</summary>
+    public int? SiteId { get; set; }
+
+    /// <summary>Heading shown on the tile; defaults to <see cref="Name"/>.</summary>
+    public string? Label { get; set; }
+
+    /// <summary>SL transport modes to show: TRAIN, BUS, METRO, TRAM, SHIP, FERRY, TAXI. Empty shows all.</summary>
+    public IList<string> TransportModes { get; init; } = [];
+
+    /// <summary>Line designations to show, e.g. "43" or "831". Empty shows all.</summary>
+    public IList<string> Lines { get; init; } = [];
+
+    /// <summary>1 or 2 to show one direction only. Null shows both.</summary>
+    public int? DirectionCode { get; set; }
+
+    [Range(1, 20)]
+    public int MaxDepartures { get; set; } = 6;
+
+    public string DisplayName => string.IsNullOrWhiteSpace(Label) ? Name : Label;
+}

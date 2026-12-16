@@ -1,0 +1,244 @@
+/* Dark-only by design: it lives on a TV in the living room. Status colours follow the dataviz status palette
+   and are always paired with a text label or icon. */
+:root {
+  --bg: #0e0f12;
+  --surface: #191919;
+  --surface-2: #222326;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --accent: #338ced;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --radius: 14px;
+  --gap: 14px;
+  --base: 16px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--base)/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { padding: var(--gap); padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); transition: filter 1.5s ease; }
+
+h2 { margin: 0 0 .6em; font-size: 1em; font-weight: 600; color: var(--text-2); letter-spacing: .02em; }
+h2 .source { font-weight: 400; font-size: .8em; opacity: .7; margin-left: .4em; }
+
+.muted { color: var(--text-2); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Top bar ---------- */
+.topbar { display: flex; align-items: center; gap: calc(var(--gap) * 2); margin-bottom: var(--gap); flex-wrap: wrap; }
+.time { font-size: 3.2em; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.date { color: var(--text-2); margin-top: .2em; text-transform: capitalize; }
+.sun { color: var(--text-2); display: flex; gap: 1.2em; }
+.prayer { display: flex; align-items: center; flex-wrap: wrap; gap: .35em; color: var(--text-2); }
+.prayer:empty { display: none; }
+.prayer-icon { font-size: 1.2em; margin-right: .1em; }
+.prayer-time { display: inline-flex; flex-direction: column; align-items: center; padding: .15em .55em; border-radius: .5em; line-height: 1.15; }
+.prayer-time b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.prayer-name { font-size: .78em; }
+.prayer-time.current { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
+.prayer-time.current b, .prayer-time.current .prayer-name { color: #fff; }
+.prayer-next { margin-left: .4em; font-size: .9em; }
+@media (max-width: 719px) {
+  .prayer { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); width: 100%; gap: .2em; }
+  .prayer:empty { display: none; }
+  .prayer-time { padding: .15em .1em; }
+  .prayer-next { grid-column: 2 / -1; margin-left: 0; text-align: center; }
+}
+.weather-now { display: flex; align-items: center; gap: .5em; margin-left: auto; }
+.weather-now .icon { font-size: 2.6em; line-height: 1; }
+.weather-now .temp { font-size: 2.6em; font-weight: 300; font-variant-numeric: tabular-nums; }
+.weather-now .desc { color: var(--text-2); max-width: 12em; }
+.connection { width: .7em; height: .7em; border-radius: 50%; background: var(--warning); flex: none; }
+.connection.online { background: var(--good); }
+.connection.offline { background: var(--critical); }
+
+/* ---------- Alerts ---------- */
+.alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--gap); }
+.alerts:empty { display: none; }
+.alert { display: flex; gap: .6em; align-items: center; padding: .55em .9em; border-radius: 10px; background: var(--surface); border-left: 4px solid var(--accent); }
+.alert.warning { border-left-color: var(--warning); }
+.alert .label { font-size: .75em; text-transform: uppercase; color: var(--text-2); margin-left: auto; }
+
+/* ---------- Grid ---------- */
+.grid { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+.tile { background: var(--surface); border-radius: var(--radius); padding: 1em 1.1em; min-width: 0; position: relative; }
+.tile.stale::after, .tile.loading::after {
+  content: attr(data-note); position: absolute; top: .9em; right: 1em; font-size: .75em; color: var(--warning);
+  max-width: 60%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tile.loading::after { color: var(--text-2); }
+.tile.not-configured .body { color: var(--text-2); font-size: .9em; }
+.tile.not-configured { opacity: .75; }
+
+@media (min-width: 720px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-transit, .tile-price { grid-column: span 2; }
+}
+
+@media (min-width: 1200px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile-transit { grid-column: span 1; grid-row: span 2; }
+  .tile-price { grid-column: span 2; }
+}
+
+/* ---------- TV / kiosk: ?view=tv ---------- */
+body.tv { --base: 1vw; cursor: none; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+body.tv .topbar { margin-bottom: calc(var(--gap) * .7); }
+body.tv .alerts { flex-direction: row; flex-wrap: wrap; max-height: 5.6em; overflow: hidden; }
+body.tv .alert { flex: 1 1 30%; min-width: 0; padding: .4em .8em; }
+body.tv .alert .label { display: none; }
+body.tv .grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .75fr); }
+body.tv .tile { overflow: hidden; }
+body.tv .reminder-form { display: none; }
+body.tv .grid {
+  grid-template-columns: 1.1fr 1fr 1fr;
+  grid-template-areas:
+    "transit calendar weather"
+    "transit price price"
+    "transit reminders waste";
+}
+body.tv .tile-transit { grid-area: transit; }
+body.tv .tile-calendar { grid-area: calendar; }
+body.tv .tile-weather { grid-area: weather; }
+body.tv .tile-price { grid-area: price; }
+body.tv .tile-reminders { grid-area: reminders; }
+body.tv .tile-waste { grid-area: waste; }
+body.tv .tile-consumption, body.tv .tile-camera { display: none; }
+body.tv.has-consumption .tile-consumption { display: block; }
+body.tv.has-camera .tile-camera { display: block; }
+body.tv.has-consumption .grid, body.tv.has-camera .grid {
+  grid-template-columns: 1.1fr 1fr 1fr 1fr;
+  grid-template-areas:
+    "transit calendar weather weather"
+    "transit price price price"
+    "transit reminders waste extra";
+}
+body.tv.has-consumption .tile-consumption { grid-area: extra; }
+body.tv.has-camera .tile-camera { grid-area: extra; }
+body.tv.has-camera.has-consumption .tile-consumption { display: none; }
+
+/* ---------- Night ---------- */
+body.night { filter: brightness(.35) saturate(.6); }
+body.night .tile-camera { display: none; }
+
+/* ---------- Transit ---------- */
+.stop + .stop { margin-top: 1em; }
+.stop h3 { margin: 0 0 .35em; font-size: .9em; font-weight: 600; }
+.stop .error { color: var(--warning); font-size: .9em; }
+.departures { list-style: none; padding: 0; margin: 0; }
+.departure { display: grid; grid-template-columns: 3.2em 1fr auto; gap: .6em; align-items: baseline; padding: .3em 0; border-bottom: 1px solid var(--surface-2); }
+.departure:last-child { border-bottom: 0; }
+.departure .line { font-weight: 700; background: var(--surface-2); border-radius: 6px; text-align: center; padding: .05em .2em; }
+.departure .dest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.departure .when { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.departure .late { color: var(--warning); font-weight: 400; font-size: .85em; margin-left: .3em; }
+.departure.cancelled .dest, .departure.cancelled .when { text-decoration: line-through; color: var(--text-2); }
+.departure.cancelled .when::after { content: " Inställd"; text-decoration: none; display: inline-block; margin-left: .3em; color: var(--critical); font-weight: 600; }
+.departure .deviation { grid-column: 2 / -1; font-size: .8em; color: var(--warning); }
+.departure .platform { color: var(--text-2); font-size: .8em; margin-left: .4em; }
+.stop-message { font-size: .8em; color: var(--warning); margin: .2em 0 .4em; }
+
+/* ---------- Calendar ---------- */
+.day + .day { margin-top: .7em; }
+.day h3 { margin: 0 0 .3em; font-size: .85em; color: var(--text-2); font-weight: 600; text-transform: capitalize; }
+.event { display: grid; grid-template-columns: .6em 4.6em 1fr; gap: .5em; align-items: baseline; padding: .15em 0; }
+.event .dot { width: .6em; height: .6em; border-radius: 50%; align-self: center; }
+.event .at { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.event .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event .where { color: var(--text-2); font-size: .85em; margin-left: .3em; }
+.legend-row { display: flex; gap: 1em; flex-wrap: wrap; font-size: .8em; color: var(--text-2); margin-top: .6em; }
+.legend-row .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .3em; }
+
+/* ---------- Weather ---------- */
+.hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3em, 1fr); gap: .2em; overflow-x: auto; text-align: center; padding-bottom: .4em; }
+.hour .h { color: var(--text-2); font-size: .8em; }
+.hour .i { font-size: 1.4em; line-height: 1.4; }
+.hour .t { font-variant-numeric: tabular-nums; }
+.hour .p { color: var(--accent); font-size: .75em; min-height: 1.1em; }
+.days { margin-top: .6em; border-top: 1px solid var(--surface-2); padding-top: .5em; }
+.wday { display: grid; grid-template-columns: 3.5em 2em 1fr auto; gap: .5em; align-items: center; padding: .15em 0; }
+.wday .name { text-transform: capitalize; }
+.wday .range { font-variant-numeric: tabular-nums; }
+.wday .rain { color: var(--accent); font-size: .85em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Electricity price ---------- */
+.price-head { display: flex; flex-wrap: wrap; gap: 1.6em; align-items: baseline; margin-bottom: .6em; }
+.price-now { font-size: 2.2em; font-weight: 300; font-variant-numeric: tabular-nums; }
+.price-now small { font-size: .45em; color: var(--text-2); margin-left: .2em; }
+.level { font-size: .8em; font-weight: 600; padding: .15em .55em; border-radius: 999px; background: var(--surface-2); }
+.level::before { content: ""; display: inline-block; width: .6em; height: .6em; border-radius: 2px; margin-right: .35em; background: currentColor; }
+.level.Cheap { color: var(--good); }
+.level.Normal { color: var(--accent); }
+.level.Expensive { color: var(--critical); }
+.price-stat { color: var(--text-2); font-size: .9em; }
+.price-stat b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cheapest { color: var(--text); font-size: .95em; }
+.cheapest b { color: var(--good); }
+.chart { position: relative; height: 9em; display: flex; align-items: flex-end; gap: 2px; padding-top: 1.4em; }
+.bar-slot { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; min-width: 0; cursor: default; }
+.bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
+.bar.Cheap { background: var(--good); }
+.bar.Expensive { background: var(--critical); }
+.bar-slot.past .bar { opacity: .3; }
+.bar-slot.current .bar { outline: 2px solid var(--text); outline-offset: 1px; }
+.bar-slot.window::before { content: ""; position: absolute; top: .4em; left: 0; right: 0; height: 3px; background: var(--good); }
+.bar-slot.window-start::after { content: attr(data-label); position: absolute; top: -.6em; left: 0; white-space: nowrap; font-size: .7em; color: var(--good); }
+.bar-slot.midnight { border-left: 1px dashed var(--text-2); }
+.axis { display: flex; gap: 2px; font-size: .7em; color: var(--text-2); margin-top: .25em; }
+.axis span { flex: 1; text-align: left; min-width: 0; overflow: visible; white-space: nowrap; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 1em; margin-top: .5em; font-size: .8em; color: var(--text-2); }
+.chart-legend i { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .3em; vertical-align: -1px; }
+
+.tooltip { position: fixed; z-index: 10; pointer-events: none; background: #2b2c30; color: var(--text); padding: .4em .6em; border-radius: 8px; font-size: .85em; box-shadow: 0 4px 14px rgba(0,0,0,.5); white-space: nowrap; }
+
+/* ---------- Reminders ---------- */
+.reminders { list-style: none; margin: 0; padding: 0; }
+.reminder { display: flex; align-items: center; gap: .6em; padding: .3em 0; border-bottom: 1px solid var(--surface-2); }
+.reminder:last-child { border-bottom: 0; }
+.reminder button { flex: none; width: 1.5em; height: 1.5em; border-radius: 50%; border: 2px solid var(--text-2); background: none; color: var(--text); cursor: pointer; padding: 0; }
+.reminder button:hover { border-color: var(--good); }
+body.tv .reminder button { display: none; }
+.reminder .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reminder .due { font-size: .8em; color: var(--text-2); }
+.reminder.overdue .due { color: var(--critical); font-weight: 600; }
+.reminder.today .due { color: var(--warning); }
+.reminder-form { display: flex; gap: .4em; margin-top: .8em; flex-wrap: wrap; }
+.reminder-form input, .reminder-form button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid #333; border-radius: 8px; padding: .45em .6em; }
+.reminder-form input[name=text] { flex: 1 1 10em; min-width: 0; }
+.reminder-form button { background: var(--accent); border-color: var(--accent); cursor: pointer; }
+
+/* ---------- Consumption, waste, camera ---------- */
+.big { font-size: 2.2em; font-weight: 300; font-variant-numeric: tabular-nums; }
+.big small { font-size: .45em; color: var(--text-2); margin-left: .2em; }
+.pickup { display: grid; grid-template-columns: 1.6em 1fr auto; gap: .5em; padding: .25em 0; }
+.pickup .when { color: var(--text-2); }
+.pickup.soon .when { color: var(--warning); font-weight: 600; }
+.camera-img { width: 100%; border-radius: 10px; display: block; background: #000; aspect-ratio: 16 / 9; object-fit: cover; }
+
+/* TV fit: trim the long lists so every tile fits its cell without scrolling. */
+body.tv .chart { height: 4.6em; }
+body.tv .price-head { margin-bottom: .2em; }
+body.tv .chart-legend { margin-top: .25em; }
+body.tv .wday:nth-child(n+4) { display: none; }
+body.tv .hours { overflow: hidden; }
+
+/* Power use periods */
+.usages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6em; margin-top: .5em; }
+.usage { background: var(--surface-2); border-radius: 10px; padding: .45em .6em; min-width: 0; }
+.usage .name { display: block; font-size: .8em; color: var(--text-2); }
+.usage .kwh { display: block; font-size: 1.3em; font-variant-numeric: tabular-nums; }
+.usage .kwh small { font-size: .6em; color: var(--text-2); }
+.usage .since { display: block; font-size: .7em; color: var(--warning); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.problem { background: #3a1d1d; color: #ffd7d7; border-left: 4px solid var(--critical); border-radius: 10px; padding: .6em .9em; margin-bottom: var(--gap); }
+.problem[hidden] { display: none; }
