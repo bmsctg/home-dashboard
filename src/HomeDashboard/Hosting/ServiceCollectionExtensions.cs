@@ -7,6 +7,7 @@ using HomeDashboard.Widgets.Consumption;
 using HomeDashboard.Widgets.Electricity;
 using HomeDashboard.Widgets.Prayer;
 using HomeDashboard.Widgets.Reminders;
+using HomeDashboard.Widgets.Shopping;
 using HomeDashboard.Widgets.Today;
 using HomeDashboard.Widgets.Transit;
 using HomeDashboard.Widgets.Waste;
@@ -54,6 +55,7 @@ internal static class ServiceCollectionExtensions
             .AddElectricityPriceWidget(configuration)
             .AddConsumptionWidget(configuration)
             .AddRemindersWidget()
+            .AddShoppingListWidget()
             .AddWasteWidget(configuration)
             .AddCameraWidget(configuration)
             .AddAlertsWidget();
@@ -129,6 +131,12 @@ internal static class ServiceCollectionExtensions
     {
         services.AddSingleton<IReminderStore, JsonFileReminderStore>();
         return services.AddSingleton<IWidgetProvider, RemindersProvider>();
+    }
+
+    private static IServiceCollection AddShoppingListWidget(this IServiceCollection services)
+    {
+        services.AddSingleton<IShoppingListStore, JsonFileShoppingListStore>();
+        return services.AddSingleton<IWidgetProvider, ShoppingListProvider>();
     }
 
     private static IServiceCollection AddWasteWidget(this IServiceCollection services, IConfiguration configuration)

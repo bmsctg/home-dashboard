@@ -101,27 +101,28 @@ body.tv .grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1.15fr) mi
 body.tv .tile { overflow: hidden; }
 body.tv .reminder-form { display: none; }
 body.tv .grid {
-  grid-template-columns: 1.1fr 1fr 1fr;
+  grid-template-columns: 1.1fr 1fr 1fr 1fr;
   grid-template-areas:
-    "transit calendar weather"
-    "transit price price"
-    "transit reminders waste";
+    "transit calendar weather weather"
+    "transit price price price"
+    "transit reminders shopping waste";
 }
 body.tv .tile-transit { grid-area: transit; }
 body.tv .tile-calendar { grid-area: calendar; }
 body.tv .tile-weather { grid-area: weather; }
 body.tv .tile-price { grid-area: price; }
 body.tv .tile-reminders { grid-area: reminders; }
+body.tv .tile-shopping { grid-area: shopping; }
 body.tv .tile-waste { grid-area: waste; }
 body.tv .tile-consumption, body.tv .tile-camera { display: none; }
 body.tv.has-consumption .tile-consumption { display: block; }
 body.tv.has-camera .tile-camera { display: block; }
 body.tv.has-consumption .grid, body.tv.has-camera .grid {
-  grid-template-columns: 1.1fr 1fr 1fr 1fr;
+  grid-template-columns: 1.1fr 1fr 1fr 1fr 1fr;
   grid-template-areas:
-    "transit calendar weather weather"
-    "transit price price price"
-    "transit reminders waste extra";
+    "transit calendar calendar weather weather"
+    "transit price price price price"
+    "transit reminders shopping waste extra";
 }
 body.tv.has-consumption .tile-consumption { grid-area: extra; }
 body.tv.has-camera .tile-camera { grid-area: extra; }
@@ -212,6 +213,25 @@ body.tv .reminder button { display: none; }
 .reminder .due { font-size: .8em; color: var(--text-2); }
 .reminder.overdue .due { color: var(--critical); font-weight: 600; }
 .reminder.today .due { color: var(--warning); }
+.shopping { list-style: none; margin: 0; padding: 0; }
+.shop-item { display: flex; align-items: center; gap: .6em; padding: .3em 0; border-bottom: 1px solid var(--surface-2); }
+.shop-item:last-child { border-bottom: 0; }
+.shop-item .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shop-item .qty { font-size: .8em; color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: .1em .45em; }
+.shop-item button { flex: none; font: inherit; color: var(--text); background: none; cursor: pointer; padding: 0; }
+.shop-item .tick { width: 1.5em; height: 1.5em; border-radius: 6px; border: 2px solid var(--text-2); line-height: 1; }
+.shop-item .tick:hover { border-color: var(--good); }
+.shop-item .remove { border: 0; color: var(--text-2); font-size: 1.3em; width: 1.4em; line-height: 1; }
+.shop-item .remove:hover { color: var(--critical); }
+.shop-item button:disabled { opacity: .4; }
+.shop-item.checked .text { text-decoration: line-through; color: var(--text-2); }
+.shop-item.checked .tick { border-color: var(--good); color: var(--good); }
+.shop-checked { margin-top: .5em; color: var(--text-2); }
+.shop-checked summary { cursor: pointer; font-size: .85em; padding: .2em 0; }
+.shop-checked .link { font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; margin-left: .8em; padding: 0; }
+.shopping-form input[name=name] { flex: 1 1 8em; min-width: 0; }
+.shopping-form input[name=quantity] { flex: 0 1 4.5em; min-width: 0; }
+body.tv .shop-item button, body.tv .shop-checked { display: none; }
 .reminder-form { display: flex; gap: .4em; margin-top: .8em; flex-wrap: wrap; }
 .reminder-form input, .reminder-form button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid #333; border-radius: 8px; padding: .45em .6em; }
 .reminder-form input[name=text] { flex: 1 1 10em; min-width: 0; }

@@ -1,7 +1,7 @@
 # Home dashboard
 
 A self-hosted dashboard for the TV and phones: SL departures, calendar, SMHI weather, electricity spot prices with
-the cheapest hours, reminders, power use, waste collection, a camera tile, sunrise and sunset, the week number,
+the cheapest hours, reminders, a shared shopping list, power use, waste collection, a camera tile, sunrise and sunset, the week number,
 alert banners and night dimming. It runs as a Windows service on the same laptop as the TV MCP server, and Claude can
 put it on the TV with the `show_dashboard` tool.
 
@@ -16,6 +16,7 @@ put it on the TV with the `show_dashboard` tool.
 | Calendar | Private iCal (ICS) links from Outlook and Google | The link is the secret | 10 min |
 | Electricity price | elprisetjustnu.se, Nord Pool day-ahead, 15-minute prices averaged per hour | No | 5 min |
 | Reminders | Local JSON file, editable from the phone and by Claude | No | on change |
+| Shopping list | Local JSON file shared by the family: add, check off and remove from any phone; live on the TV | No | on change |
 | Power use | HomeWizard P1 meter on the LAN (`/api/v1/data`): now, today, this week, this month | No | 10 s |
 | Waste collection | SRV återvinning pickup calendar by address (Exempelvägen 10, Tungelsta), or manual schedules | No | 1 h |
 | Camera | Any JPEG snapshot URL (go2rtc for RTSP cameras), proxied by the server | Depends | 5 s |
@@ -36,7 +37,7 @@ camera. `?night=off` disables it for one screen.
                        │    Reminders, Waste, Camera,         error, on-demand            │        │
                        │    Today, Alerts (IAlertRule[])      trigger)                    ▼        │
                        │                                                  IWidgetPublisher (SignalR)│
-                       │  REST: /api/widgets, /api/reminders, /api/camera/snapshot   /hubs/dashboard│
+                       │  REST: /api/widgets, /api/reminders, /api/shopping, /api/camera/snapshot   │
                        │  NetworkAccessMiddleware: loopback, LAN, Tailscale only                    │
                        └──────────────────────────────────────────────────────────────────────────┘
                                 ▲ reminders API (localhost)                     ▲ http://<laptop-ip>:5124/?view=tv
@@ -138,6 +139,24 @@ Kept in `reminders.json` in the data folder (`C:\ProgramData\HomeDashboard` when
 
 Completed reminders are kept for a week, then pruned. Microsoft To Do or Google Tasks sync could be added later as
 another `IReminderStore`.
+
+### Shopping list
+
+One list for the whole family, kept in `shopping-list.json` in the data folder.
+
+- **On the phone**: type an item (and an optional quantity such as `2` or `1 kg`) under the shopping tile and press
+  Add; the field stays focused for the next item. Tap the square when it is in the basket, `×` to remove it. Bought
+  items move to *In the basket*, where a tap puts one back and *Clear* empties the section.
+- **Live everywhere**: each change refreshes the tile at once and SignalR pushes it to every open screen, so the TV
+  and the other phones update within a second. If a phone has lost live push, it reloads after its own change.
+- **No duplicates**: adding `milk` when `Milk` is already there (or was bought) reuses that entry, unchecks it and
+  takes the new quantity if one is given.
+- **Through Claude**: the TV MCP connector has `add_shopping_item`, `list_shopping_items`, `check_shopping_item` and
+  `remove_shopping_item`.
+- **The API**: `GET/POST /api/shopping`, `POST /api/shopping/{id}/check`, `POST /api/shopping/{id}/uncheck`,
+  `DELETE /api/shopping/{id}`, `DELETE /api/shopping/checked`. POST answers 201 for a new item and 200 for an existing one.
+
+Bought items are kept for two days, then pruned. On the TV the tile is read-only.
 
 ### Electricity price (SE3)
 
@@ -309,7 +328,8 @@ an authenticating proxy (Cloudflare Access, or OAuth) first.
 ## Security notes
 
 - Access is limited by client address (loopback, private LANs, Tailscale ranges), and by the firewall rule to the
-  Private profile. Anyone on the home Wi-Fi can see the dashboard and add reminders; there are no other write actions.
+  Private profile. Anyone on the home Wi-Fi or the tailnet can see the dashboard and change reminders and the shopping list; there are
+  no other write actions.
 - Calendar ICS links and the camera URL are secrets. They are kept in the service's registry environment, never in
   `appsettings.json`, and never logged.
 - The TV MCP `show_dashboard` tool only opens the configured URL. The model cannot make the TV open any other page.
@@ -329,12 +349,12 @@ an authenticating proxy (Cloudflare Access, or OAuth) first.
 
 ## Tests
 
-`dotnet test` runs 119 tests in about two seconds, with no network: fixtures in `tests/HomeDashboard.Tests/TestData`
+`dotnet test` runs 133 tests in about two seconds, with no network: fixtures in `tests/HomeDashboard.Tests/TestData`
 were captured in the shape of the real APIs for 2026-12-15 07:00 Stockholm time, and a `FakeTimeProvider` pins the
 clock. They cover SL mapping and stop lookup, SMHI parsing and daily aggregation, price analysis (VAT, markup,
 15-minute averaging, cheapest window, levels), ICS expansion with an Outlook Windows time zone, Google all-day and UTC
-events, reminders persistence, waste schedules, solar times against published tables, alert rules, the refresh loop's
-stale and not-configured handling, the network filter, and the HTTP API and SignalR hub end to end.
+events, reminders and shopping list persistence (duplicates, check and uncheck, expiry), waste schedules, solar times against published tables, alert rules, the refresh loop's
+stale and not-configured handling, the network filter, and the HTTP API and SignalR hub end to end, including a shopping change pushed to a connected screen.
 
 ## Adding a tile
 
