@@ -1,6 +1,7 @@
 using HomeDashboard.Core;
 using HomeDashboard.Widgets.Camera;
 using HomeDashboard.Widgets.Reminders;
+using HomeDashboard.Widgets.Shopping;
 
 namespace HomeDashboard.Hosting;
 
@@ -21,6 +22,7 @@ internal static class EndpointRouteBuilderExtensions
 
         api.MapCameraEndpoints();
         api.MapReminderEndpoints();
+        api.MapShoppingListEndpoints();
 
         return endpoints;
     }

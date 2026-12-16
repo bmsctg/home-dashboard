@@ -184,6 +184,26 @@
       }).join('') + '</ul>';
     },
 
+    shopping: function (d) {
+      function item(i, checked) {
+        var qty = i.quantity ? '<span class="qty">' + esc(i.quantity) + '</span>' : '';
+        return '<li class="shop-item' + (checked ? ' checked' : '') + '">' +
+          '<button type="button" class="tick" data-shop="' + (checked ? 'uncheck' : 'check') + '" data-id="' + esc(i.id) + '" aria-label="' +
+          (checked ? 'Put back on the list' : 'Mark bought') + '">' + (checked ? '✓' : '') + '</button>' +
+          '<span class="text">' + esc(i.name) + '</span>' + qty +
+          '<button type="button" class="remove" data-shop="remove" data-id="' + esc(i.id) + '" aria-label="Remove">×</button></li>';
+      }
+      var html = d.open.length
+        ? '<ul class="shopping">' + d.open.map(function (i) { return item(i, false); }).join('') + '</ul>'
+        : '<div class="muted">Nothing to buy 🎉</div>';
+      if (d.checked.length) {
+        html += '<details class="shop-checked"><summary>In the basket (' + d.checked.length + ')' +
+          '<button type="button" class="link" data-shop="clear">Clear</button></summary>' +
+          '<ul class="shopping">' + d.checked.map(function (i) { return item(i, true); }).join('') + '</ul></details>';
+      }
+      return html;
+    },
+
     consumption: function (d) {
       document.body.classList.add('has-consumption');
       var w = d.powerWatts, abs = Math.abs(w || 0), kw = abs >= 1000;
@@ -301,18 +321,52 @@
   document.addEventListener('mousemove', function (e) { showTip(e.target, e.clientX, e.clientY); });
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; showTip(e.target, t.clientX, t.clientY); }, { passive: true });
 
-  // ---------- reminders (mobile) ----------
+  // ---------- reminders and shopping list (mobile) ----------
+  // The server pushes the changed tile to every screen. If live push is down, reload this page's copy instead.
+  function send(method, path, body) {
+    var init = { method: method, credentials: 'same-origin' };
+    if (body) { init.headers = { 'Content-Type': 'application/json' }; init.body = JSON.stringify(body); }
+    return fetch(path, init).then(function (r) {
+      if (!r.ok) throw new Error('The server answered ' + r.status + '.');
+      if (!live) setTimeout(loadSnapshots, 300);
+      return r;
+    }).catch(function (e) { showProblem('Could not save the change. ' + e.message); throw e; });
+  }
+
   $('#reminder-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var form = e.target;
     var body = { text: form.text.value.trim(), due: form.due.value || null };
     if (!body.text) return;
-    fetch('api/reminders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { if (r.ok) form.reset(); });
+    send('POST', 'api/reminders', body).then(function () { form.reset(); }, function () {});
   });
+
+  $('#shopping-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = e.target;
+    var body = { name: form.name.value.trim(), quantity: form.quantity.value.trim() || null };
+    if (!body.name) return;
+    // Keep the keyboard open for the next item.
+    send('POST', 'api/shopping', body).then(function () { form.reset(); form.name.focus(); }, function () {});
+  });
+
+  var shopActions = {
+    check: function (id) { return send('POST', 'api/shopping/' + encodeURIComponent(id) + '/check'); },
+    uncheck: function (id) { return send('POST', 'api/shopping/' + encodeURIComponent(id) + '/uncheck'); },
+    remove: function (id) { return send('DELETE', 'api/shopping/' + encodeURIComponent(id)); },
+    clear: function () { return send('DELETE', 'api/shopping/checked'); }
+  };
+
   document.addEventListener('click', function (e) {
-    var id = e.target.getAttribute && e.target.getAttribute('data-complete');
-    if (id) fetch('api/reminders/' + encodeURIComponent(id) + '/complete', { method: 'POST' });
+    var target = e.target.closest ? e.target.closest('[data-complete], [data-shop]') : null;
+    if (!target) return;
+    var reminder = target.getAttribute('data-complete');
+    if (reminder) { send('POST', 'api/reminders/' + encodeURIComponent(reminder) + '/complete').catch(function () {}); return; }
+    var action = shopActions[target.getAttribute('data-shop')];
+    if (!action) return;
+    e.preventDefault(); // "Clear" sits inside <summary>; don't toggle the section.
+    target.disabled = true;
+    action(target.getAttribute('data-id')).catch(function () { target.disabled = false; });
   });
 
   // ---------- connection ----------
