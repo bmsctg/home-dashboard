@@ -146,6 +146,7 @@ body.night .tile-camera { display: none; }
 .departure.cancelled .dest, .departure.cancelled .when { text-decoration: line-through; color: var(--text-2); }
 .departure.cancelled .when::after { content: " Inställd"; text-decoration: none; display: inline-block; margin-left: .3em; color: var(--critical); font-weight: 600; }
 .departure .deviation { grid-column: 2 / -1; font-size: .8em; color: var(--warning); }
+.departure .vehicle { grid-column: 2 / -1; font-size: .8em; color: var(--text-2); }
 .departure .platform { color: var(--text-2); font-size: .8em; margin-left: .4em; }
 .stop-message { font-size: .8em; color: var(--warning); margin: .2em 0 .4em; }
 

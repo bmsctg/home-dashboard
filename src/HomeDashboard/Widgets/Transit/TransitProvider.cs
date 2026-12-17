@@ -8,6 +8,7 @@ namespace HomeDashboard.Widgets.Transit;
 internal sealed partial class TransitProvider(
     ISlTransportClient client,
     SlSiteResolver resolver,
+    VehicleTracker tracker,
     HomeClock clock,
     IOptions<TransitOptions> options,
     ILogger<TransitProvider> logger) : IWidgetProvider
@@ -42,7 +43,8 @@ internal sealed partial class TransitProvider(
             var siteId = await resolver.ResolveAsync(stop, cancellationToken).ConfigureAwait(false);
             var response = await client.GetDeparturesAsync(siteId, options.Value.ForecastMinutes, cancellationToken)
                 .ConfigureAwait(false);
-            return SlDepartureMapper.ToBoard(stop, response, clock);
+            var board = SlDepartureMapper.ToBoard(stop, response, clock);
+            return await tracker.LocateAsync(stop, board, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or WidgetSourceException or System.Text.Json.JsonException)
         {

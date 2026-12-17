@@ -101,6 +101,10 @@ startup, so you do not need to look up ids.
   tile says so and lists similar names with their ids, for example `No SL stop named 'X'. Similar: Tungelsta (9xxx), …`.
   Copy the right name, or set `SiteId` to skip the lookup.
 - `Lines` (e.g. `["43"]`) and `DirectionCode` (`1` or `2`) narrow a stop further. `MaxDepartures` defaults to 6.
+- **Where is it?** A departure at least `LocateWhenLateMinutes` (default 2) late gets a 📍 line, for example *Between Handen and
+  Västerhaninge · Västerhaninge 19:04*. SL's open API has no GPS positions, so this is worked out from which of the
+  stop's `TrackStops` still expect the same journey. List SL site names along your lines, for both directions. While
+  something is late each one costs about a request a minute; an empty list turns it off.
 - Cancelled departures are struck through and marked *Inställd*; delays show as `+6`; disruption messages show
   under the stop and as banners.
 

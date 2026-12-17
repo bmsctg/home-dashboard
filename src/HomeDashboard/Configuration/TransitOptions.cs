@@ -14,6 +14,10 @@ public sealed class TransitOptions
     [Range(10, 180)]
     public int ForecastMinutes { get; set; } = 60;
 
+    /// <summary>Show where a vehicle is once it is at least this many minutes late (see <see cref="TransitStopOptions.TrackStops"/>).</summary>
+    [Range(1, 60)]
+    public int LocateWhenLateMinutes { get; set; } = 2;
+
     public IList<TransitStopOptions> Stops { get; init; } = [];
 }
 
@@ -36,6 +40,12 @@ public sealed class TransitStopOptions
 
     /// <summary>1 or 2 to show one direction only. Null shows both.</summary>
     public int? DirectionCode { get; set; }
+
+    /// <summary>
+    /// SL site names along the lines, in any order and for both directions. Used to tell where a late vehicle is.
+    /// Each one costs about a request a minute while something is late. Empty turns this off.
+    /// </summary>
+    public IList<string> TrackStops { get; init; } = [];
 
     [Range(1, 20)]
     public int MaxDepartures { get; set; } = 6;

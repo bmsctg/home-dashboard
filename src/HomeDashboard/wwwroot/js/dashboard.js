@@ -29,6 +29,13 @@
   }
   function minutesUntil(iso) { return Math.round((new Date(iso) - Date.now()) / 60000); }
 
+  function vehicleText(v) {
+    if (!v.started) return 'Not departed yet';
+    if (v.atStop) return 'At ' + v.nextStop + ' now';
+    var next = v.nextStop + ' ' + hhmm(v.nextStopAt);
+    return v.lastStop ? 'Between ' + v.lastStop + ' and ' + v.nextStop + ' · ' + next : 'On its way to ' + next;
+  }
+
   // ---------- renderers (data -> HTML) ----------
   var renderers = {
     today: function (d) {
@@ -83,6 +90,7 @@
             '<span class="line">' + esc(dep.line) + '</span>' +
             '<span class="dest">' + esc(dep.destination) + (dep.platform ? '<span class="platform">spår ' + esc(dep.platform) + '</span>' : '') + '</span>' +
             '<span class="when">' + when + late + '</span>' +
+            (dep.vehicle ? '<span class="vehicle">📍 ' + esc(vehicleText(dep.vehicle)) + '</span>' : '') +
             (dep.deviation ? '<span class="deviation">' + esc(dep.deviation) + '</span>' : '') + '</li>';
         }).join('') + '</ul>';
         return html + '</div>';

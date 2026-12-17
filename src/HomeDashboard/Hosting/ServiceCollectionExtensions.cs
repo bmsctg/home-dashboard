@@ -79,6 +79,7 @@ internal static class ServiceCollectionExtensions
         services.AddDashboardHttpClient<ISlTransportClient, SlTransportClient>((sp, http) =>
             http.BaseAddress = sp.GetRequiredService<IOptions<TransitOptions>>().Value.BaseUrl);
         services.AddSingleton<SlSiteResolver>();
+        services.AddSingleton<VehicleTracker>();
         return services.AddSingleton<IWidgetProvider, TransitProvider>();
     }
 

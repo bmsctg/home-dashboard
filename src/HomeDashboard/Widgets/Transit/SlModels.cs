@@ -25,6 +25,7 @@ internal sealed record SlDeparture(
     [property: JsonPropertyName("deviations")] IReadOnlyList<SlDeviation>? Deviations);
 
 internal sealed record SlJourney(
+    [property: JsonPropertyName("id")] long? Id,
     [property: JsonPropertyName("state")] string? State);
 
 internal sealed record SlStopPoint(

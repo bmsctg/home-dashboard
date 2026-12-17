@@ -61,7 +61,8 @@ internal static class SlDepartureMapper
             DelayMinutes: delay is > 0 ? delay : null,
             Cancelled: IsCancelled(departure.State) || IsCancelled(departure.Journey?.State),
             Platform: departure.StopPoint?.Designation,
-            Deviation: deviation);
+            Deviation: deviation,
+            JourneyId: departure.Journey?.Id);
     }
 
     private static bool IsCancelled(string? state) =>

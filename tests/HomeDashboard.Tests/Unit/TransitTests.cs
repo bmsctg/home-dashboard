@@ -23,7 +23,10 @@ public sealed class TransitTests
     {
         var client = new SlTransportClient(handler.CreateClient("https://sl.test/v1/"));
         var options = Options.Create(new TransitOptions { Stops = stops });
-        return new TransitProvider(client, new SlSiteResolver(client), TestClock.Create().Clock, options, NullLogger<TransitProvider>.Instance);
+        var resolver = new SlSiteResolver(client);
+        var clock = TestClock.Create().Clock;
+        var tracker = new VehicleTracker(client, resolver, clock, options, NullLogger<VehicleTracker>.Instance);
+        return new TransitProvider(client, resolver, tracker, clock, options, NullLogger<TransitProvider>.Instance);
     }
 
     [Fact]
