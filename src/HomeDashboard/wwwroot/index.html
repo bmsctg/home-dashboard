@@ -78,6 +78,21 @@
     </article>
   </main>
 
+  <nav id="slide-bar" class="slide-bar" aria-label="Widgets">
+    <button type="button" class="slide-step" data-step="-1" aria-label="Previous widget">‹</button>
+    <span id="slide-dots" class="slide-dots"></span>
+    <button type="button" class="slide-step" data-step="1" aria-label="Next widget">›</button>
+    <select id="slide-seconds" aria-label="Seconds per widget">
+      <option value="10">10 s</option>
+      <option value="15">15 s</option>
+      <option value="30">30 s</option>
+      <option value="60">60 s</option>
+    </select>
+  </nav>
+  <div id="layout-home" class="layout-home">
+    <button type="button" id="layout-toggle" class="layout-toggle" hidden></button>
+  </div>
+
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
   <script src="lib/signalr.min.js"></script>

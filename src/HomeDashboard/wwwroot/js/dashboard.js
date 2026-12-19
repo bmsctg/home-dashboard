@@ -406,6 +406,100 @@
     document.addEventListener(type, function () { if (adhanOn()) unlockAudio(); }, true);
   });
 
+  // ---------- one widget at a time (phones, tablets) ----------
+  // Per screen, off by default: "Show all" is the normal page; "One at a time" shows a single tile and moves on by
+  // itself. ?layout=slides or ?layout=all in the address sets it for a kiosk. The TV view keeps its own layout.
+  var slides = { on: false, index: 0, nextAt: 0, seconds: 15 };
+  var LOOK_PAUSE = 60000; // After a swipe, tap or typing, stay on that tile this long before moving on.
+
+  function slideTiles() {
+    return Array.prototype.filter.call(document.querySelectorAll('.grid > .tile'), function (t) {
+      return t.getAttribute('data-widget') !== 'calendar' || document.body.classList.contains('has-calendar');
+    });
+  }
+
+  function showSlide(i, pause) {
+    var tiles = slideTiles();
+    if (!tiles.length) return;
+    slides.index = (i % tiles.length + tiles.length) % tiles.length;
+    tiles.forEach(function (t, k) { t.classList.toggle('slide-active', k === slides.index); });
+    Array.prototype.forEach.call(document.querySelectorAll('.grid > .tile'), function (t) {
+      if (tiles.indexOf(t) < 0) t.classList.remove('slide-active');
+    });
+    // Rebuild the dots only when the set of tiles changes, so a tap is never lost to a re-render.
+    var dots = $('#slide-dots');
+    var key = tiles.map(function (t) { return t.getAttribute('data-widget'); }).join(',');
+    if (dots.getAttribute('data-tiles') !== key) {
+      dots.setAttribute('data-tiles', key);
+      dots.innerHTML = tiles.map(function (t, k) {
+        var name = $('h2', t).textContent.replace(/\s+/g, ' ').trim();
+        return '<button type="button" class="slide-dot" data-slide="' + k + '" aria-label="' + esc(name) + '"></button>';
+      }).join('');
+    }
+    Array.prototype.forEach.call(dots.children, function (dot, k) {
+      dot.classList.toggle('active', k === slides.index);
+      if (k === slides.index) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
+    });
+    slides.nextAt = Date.now() + (pause ? LOOK_PAUSE : slides.seconds * 1000);
+  }
+
+  function setLayout(on, remember) {
+    slides.on = on;
+    if (remember) stored('layout', on ? 'slides' : 'all');
+    document.body.classList.toggle('slides', on);
+    var button = $('#layout-toggle');
+    button.hidden = document.body.classList.contains('tv');
+    // In the bottom bar while showing one at a time, at the end of the page otherwise: never in the crowded header.
+    (on ? $('#slide-bar') : $('#layout-home')).appendChild(button);
+    button.textContent = on ? '\u25a6 Show all' : '\u27f3 One at a time';
+    button.title = on ? 'Show every widget on one page' : 'Show one widget at a time and move on automatically';
+    if (on) showSlide(slides.index); else Array.prototype.forEach.call(document.querySelectorAll('.slide-active'), function (t) { t.classList.remove('slide-active'); });
+  }
+
+  function typing() {
+    var a = document.activeElement;
+    return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'slide-seconds';
+  }
+
+  slides.seconds = [10, 15, 30, 60].indexOf(+stored('layout-seconds')) >= 0 ? +stored('layout-seconds') : 15;
+  $('#slide-seconds').value = String(slides.seconds);
+  $('#slide-seconds').addEventListener('change', function (e) {
+    slides.seconds = +e.target.value;
+    stored('layout-seconds', String(slides.seconds));
+    slides.nextAt = Date.now() + slides.seconds * 1000;
+  });
+  $('#layout-toggle').addEventListener('click', function () { setLayout(!slides.on, true); });
+  $('#slide-bar').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-slide], [data-step]') : null;
+    if (!b) return;
+    if (b.hasAttribute('data-slide')) showSlide(+b.getAttribute('data-slide'), true);
+    else showSlide(slides.index + +b.getAttribute('data-step'), true);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!slides.on || typing() || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    showSlide(slides.index + (e.key === 'ArrowRight' ? 1 : -1), true);
+  });
+  var swipe = null;
+  $('.grid').addEventListener('touchstart', function (e) {
+    swipe = slides.on && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  $('.grid').addEventListener('touchend', function (e) {
+    if (!swipe) return;
+    var t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showSlide(slides.index + (dx < 0 ? 1 : -1), true);
+    else slides.nextAt = Math.max(slides.nextAt, Date.now() + LOOK_PAUSE); // A tap or scroll inside a tile: stay a while.
+  }, { passive: true });
+
+  setInterval(function () {
+    if (!slides.on || document.hidden) return;
+    if (typing()) { slides.nextAt = Date.now() + LOOK_PAUSE; return; }
+    if (Date.now() >= slides.nextAt) showSlide(slides.index + 1);
+  }, 1000);
+
+  var layoutParam = params.get('layout');
+  setLayout(!document.body.classList.contains('tv') && (layoutParam ? layoutParam === 'slides' : stored('layout') === 'slides'), false);
+
   // ---------- reminders and shopping list (mobile) ----------
   // The server pushes the changed tile to every screen. If live push is down, reload this page's copy instead.
   function send(method, path, body) {

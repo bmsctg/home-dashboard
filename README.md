@@ -23,6 +23,12 @@ put it on the TV with the `show_dashboard` tool.
 | Prayer times | Today's times from IFIS (islamiskaforbundet.se/bonetider) in the header, current prayer highlighted | No | 1 min (page re-read every 6 h) |
 | Alerts | Rules over the other tiles: cancelled or late trains, expensive power now or soon, cheapest window starting, frost, severe weather, bins tomorrow, overdue reminders | No | 30 s |
 
+On a phone or tablet, **⟳ One at a time** in the header shows a single widget below the clock and prayer times and
+moves to the next one every 15 seconds (10, 15, 30 or 60, chosen under the widget). Swipe, tap the dots or use the
+arrow keys to move yourself; after that, or while typing, it stays put for a minute. **▦ Show all** goes back to the
+scrolling page. Each screen remembers its own choice; `?layout=slides` or `?layout=all` in the address sets it for a
+kiosk. The TV view (`?view=tv`) is not affected.
+
 Night mode dims the screen between `Display:NightStart` and `Display:NightEnd` (22:30–06:30 by default) .
 `?night=off` disables it for one screen.
 

@@ -63,7 +63,9 @@ h2 .source { font-weight: 400; font-size: .8em; opacity: .7; margin-left: .4em; 
 .weather-now .icon { font-size: 2.6em; line-height: 1; }
 .weather-now .temp { font-size: 2.6em; font-weight: 300; font-variant-numeric: tabular-nums; }
 .weather-now .desc { color: var(--text-2); max-width: 12em; }
-.connection { width: .7em; height: .7em; border-radius: 50%; background: var(--warning); flex: none; }
+/* Pinned to the corner so it never takes a header row of its own. */
+.topbar { position: relative; padding-right: 1.2em; }
+.connection { position: absolute; top: .2em; right: 0; width: .7em; height: .7em; border-radius: 50%; background: var(--warning); flex: none; }
 .connection.online { background: var(--good); }
 .connection.offline { background: var(--critical); }
 
@@ -146,6 +148,30 @@ body.tv.has-consumption.has-calendar .grid {
     "transit price price price price"
     "transit reminders shopping waste consumption";
 }
+
+/* ---------- One widget at a time (phones, tablets): body.slides ---------- */
+.layout-toggle { font: inherit; font-size: .8em; color: var(--text-2); background: var(--surface-2); border: 1px solid #333; border-radius: 999px; padding: .25em .7em; cursor: pointer; white-space: nowrap; }
+.layout-toggle:focus-visible, .slide-bar button:focus-visible, .slide-bar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.tv .layout-toggle { display: none; }
+.layout-home { display: flex; justify-content: center; padding-top: var(--gap); }
+.layout-home:empty, body.slides .layout-home { display: none; }
+.slide-bar { display: none; }
+body.slides { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.slides .topbar, body.slides .alerts, body.slides .problem, body.slides .slide-bar { flex: none; }
+body.slides .alerts { max-height: 22vh; overflow-y: auto; }
+body.slides .grid { flex: 1; min-height: 0; display: block; touch-action: pan-y; }
+body.slides .grid > .tile { display: none; height: 100%; overflow-y: auto; animation: slide-in .35s ease; }
+body.slides .grid > .tile.slide-active { display: block; }
+body.slides .slide-bar { display: flex; align-items: center; justify-content: center; gap: .5em; padding-top: .6em; }
+.slide-bar button, .slide-bar select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid #333; border-radius: 999px; cursor: pointer; }
+.slide-step { width: 2.2em; height: 2.2em; font-size: 1.1em; line-height: 1; padding: 0; }
+.slide-bar select { padding: .3em .5em; font-size: .85em; }
+.slide-dots { display: flex; gap: .15em; flex-wrap: wrap; justify-content: center; }
+.slide-dot { width: 1.6em; height: 1.6em; padding: 0; border: 0 !important; background: none !important; display: grid; place-items: center; }
+.slide-dot::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: var(--text-2); opacity: .5; }
+.slide-dot.active::before { background: var(--accent); opacity: 1; transform: scale(1.3); }
+@keyframes slide-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { body.slides .grid > .tile { animation: none; } }
 
 /* ---------- Night ---------- */
 body.night { filter: brightness(.35) saturate(.6); }
