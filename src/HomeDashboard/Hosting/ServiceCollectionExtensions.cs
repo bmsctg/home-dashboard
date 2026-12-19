@@ -69,6 +69,7 @@ internal static class ServiceCollectionExtensions
         services.AddValidatedOptions<PrayerTimesOptions>(configuration, PrayerTimesOptions.SectionName);
         services.AddDashboardHttpClient<IPrayerTimesSource, IfisPrayerTimesSource>((sp, http) =>
             http.BaseAddress = sp.GetRequiredService<IOptions<PrayerTimesOptions>>().Value.Url);
+        services.AddSingleton<AdhanFiles>();
         return services.AddSingleton<IWidgetProvider, PrayerProvider>();
     }
 

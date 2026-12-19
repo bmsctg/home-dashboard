@@ -1,5 +1,6 @@
 using HomeDashboard.Core;
 using HomeDashboard.Widgets.Camera;
+using HomeDashboard.Widgets.Prayer;
 using HomeDashboard.Widgets.Reminders;
 using HomeDashboard.Widgets.Shopping;
 
@@ -21,11 +22,26 @@ internal static class EndpointRouteBuilderExtensions
             store.Find(key) is { } snapshot ? Results.Ok(snapshot) : Results.NotFound());
 
         api.MapCameraEndpoints();
+        api.MapAdhanEndpoints();
         api.MapReminderEndpoints();
         api.MapShoppingListEndpoints();
 
         return endpoints;
     }
+
+    /// <summary>The adhan recording: <c>/api/adhan/regular</c> or <c>/api/adhan/fajr</c> (falls back to the regular one).</summary>
+    private static void MapAdhanEndpoints(this RouteGroupBuilder api) =>
+        api.MapGet("/adhan/{kind}", (string kind, AdhanFiles files) =>
+        {
+            if (kind is not ("regular" or "fajr"))
+            {
+                return Results.NotFound();
+            }
+
+            return files.Find(fajr: kind == "fajr") is { } file
+                ? Results.File(file.Path, file.ContentType, lastModified: File.GetLastWriteTimeUtc(file.Path), enableRangeProcessing: true)
+                : Results.NotFound();
+        });
 
     private static void MapCameraEndpoints(this RouteGroupBuilder api) =>
         api.MapGet("/camera/snapshot", async (ICameraSnapshotSource camera, CancellationToken cancellationToken) =>

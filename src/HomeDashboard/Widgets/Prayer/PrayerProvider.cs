@@ -5,12 +5,13 @@ using Microsoft.Extensions.Options;
 namespace HomeDashboard.Widgets.Prayer;
 
 /// <summary>Data pushed for the <c>prayer</c> strip in the header.</summary>
-public sealed record PrayerTimesToday(string City, IReadOnlyList<PrayerEntry> Times, string? Current, PrayerEntry? Next);
+/// <param name="HasAdhan">True when an adhan recording is in the data folder, so screens can offer to play it.</param>
+public sealed record PrayerTimesToday(string City, IReadOnlyList<PrayerEntry> Times, string? Current, PrayerEntry? Next, bool HasAdhan = false);
 
 public sealed record PrayerEntry(string Name, DateTimeOffset Time, bool IsPrayer);
 
 /// <summary>Today's IFIS prayer times with the current prayer and the next one. Refreshed every minute.</summary>
-internal sealed class PrayerProvider(IPrayerTimesSource source, HomeClock clock, IOptions<PrayerTimesOptions> options) : IWidgetProvider
+internal sealed class PrayerProvider(IPrayerTimesSource source, HomeClock clock, IOptions<PrayerTimesOptions> options, AdhanFiles adhan) : IWidgetProvider
 {
     public const string WidgetKey = "prayer";
 
@@ -25,7 +26,7 @@ internal sealed class PrayerProvider(IPrayerTimesSource source, HomeClock clock,
                      ?? throw new WidgetSourceException($"IFIS has no prayer times for {today:yyyy-MM-dd}.");
         var tomorrow = await source.GetDayAsync(today.AddDays(1), cancellationToken).ConfigureAwait(false);
 
-        return Build(today, todays, tomorrow, clock, options.Value.City);
+        return Build(today, todays, tomorrow, clock, options.Value.City) with { HasAdhan = adhan.Find(fajr: false) is not null };
     }
 
     /// <summary>

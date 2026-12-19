@@ -256,6 +256,19 @@ memory and reads the page again every 6 hours or when the day is missing. No key
 `City` is only the label on the tile. Which city's table you get is decided by `Url`. Haninge is not in IFIS's city
 list, so the default page (Stockholm) is used. If IFIS gives another city its own address, put that address in `Url`.
 
+
+#### Adhan
+
+Put a recording in the data folder (`C:\ProgramData\HomeDashboard` when installed): `adhan.mp3` for every prayer and,
+optionally, `adhan-fajr.mp3` for Fajr. `.m4a`, `.ogg` and `.wav` work too. The recordings are not in this repository;
+use one you are allowed to use. A **🔕 Adhan off** button then appears next to the prayer times.
+
+- **Per screen, off by default.** Each browser remembers its own setting, so turn it on only where you want sound,
+  for example the TV. It plays once at each of the five prayers (not Shuruk), up to 3 minutes late if the screen was
+  asleep. **⏹ Stop adhan** stops it.
+- Browsers only allow sound once someone has used the page. A tap or a TV remote key press after loading is enough. If
+  a screen was not touched, it shows **🔊 Play adhan** at prayer time instead; press it to play.
+
 ### Camera (ieGeek)
 
 **Placeholder.** Browsers cannot play RTSP, so put [go2rtc](https://github.com/AlexxIT/go2rtc) (one exe, runs as a

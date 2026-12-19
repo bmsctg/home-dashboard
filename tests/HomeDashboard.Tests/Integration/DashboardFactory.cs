@@ -8,6 +8,9 @@ public sealed class DashboardFactory : WebApplicationFactory<Program>
 {
     private readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), "homedash-it-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>The app's data folder for this host; tests may put files in it.</summary>
+    public string DataDirectory => _dataDirectory;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

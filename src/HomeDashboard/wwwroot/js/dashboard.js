@@ -63,6 +63,7 @@
         var wait = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
         next = '<span class="prayer-next muted">' + esc(d.next.name) + ' in ' + wait + '</span>';
       }
+      next += d.hasAdhan ? adhanButton() : '';
       $('#prayer').innerHTML = '<span class="prayer-icon" title="' + esc(d.city) + ' (IFIS)">🕌</span>' + times + next;
       return null;
     },
@@ -329,6 +330,92 @@
   document.addEventListener('mousemove', function (e) { showTip(e.target, e.clientX, e.clientY); });
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; showTip(e.target, t.clientX, t.clientY); }, { passive: true });
 
+  // ---------- adhan ----------
+  // Each screen has its own on/off (kept in this browser), off by default, so only the screens you choose play it.
+  var adhan = { audio: new Audio(), current: null, blocked: null, unlocked: false };
+  adhan.audio.preload = 'none';
+  ['ended', 'pause'].forEach(function (type) {
+    adhan.audio.addEventListener(type, function () {
+      if (adhan.audio.paused || adhan.audio.ended) { adhan.current = null; rerender('prayer'); }
+    });
+  });
+  function stored(name, value) {
+    try { if (value === undefined) return localStorage.getItem(name); localStorage.setItem(name, value); } catch (e) { return null; }
+  }
+  function adhanOn() { return stored('adhan') === 'on'; }
+  function adhanPlaying() { return adhan.current !== null && !adhan.audio.paused && !adhan.audio.ended; }
+
+  function adhanButton() {
+    var on = adhanOn(), label, title;
+    if (adhanPlaying()) { label = '⏹ Stop adhan'; title = 'Stop the adhan'; }
+    else if (adhan.blocked) { label = '🔊 Play adhan'; title = 'This browser blocked sound. Tap to play the ' + adhan.blocked + ' adhan.'; }
+    else { label = on ? '🔔 Adhan on' : '🔕 Adhan off'; title = on ? 'Plays at each prayer time on this screen. Tap to turn off.' : 'Tap to play the adhan at prayer times on this screen.'; }
+    return '<button type="button" class="adhan-toggle' + (on ? ' on' : '') + (adhan.blocked ? ' blocked' : '') +
+      '" data-adhan aria-pressed="' + on + '" title="' + esc(title) + '">' + label + '</button>';
+  }
+
+  // Browsers only allow sound after someone has used the page. Starting the audio muted during a tap or key press
+  // (phone tap, TV remote) unlocks it for the rest of the visit, including on iPhones.
+  function unlockAudio() {
+    if (adhan.unlocked || adhan.current) return;
+    var a = adhan.audio;
+    a.src = 'api/adhan/regular';
+    a.muted = true;
+    var started = a.play();
+    adhan.unlocked = true;
+    if (started && started.then) started.then(function () { if (!adhan.current) { a.pause(); a.muted = false; } }, function () { if (!adhan.current) a.muted = false; adhan.unlocked = false; });
+    else a.muted = false;
+  }
+
+  function playAdhan(prayer) {
+    var a = adhan.audio;
+    adhan.blocked = null;
+    a.pause();
+    a.muted = false;
+    a.src = 'api/adhan/' + (prayer === 'Fajr' ? 'fajr' : 'regular');
+    adhan.current = prayer;
+    var started = a.play();
+    if (started && started.then) started.then(function () { rerender('prayer'); }, function (e) {
+      adhan.current = null;
+      adhan.blocked = e && e.name === 'NotAllowedError' ? prayer : null;
+      if (!adhan.blocked) showProblem('Could not play the adhan. ' + (e && e.message ? e.message : ''));
+      rerender('prayer');
+    });
+    rerender('prayer');
+  }
+
+  // Plays once per prayer, up to 3 minutes late (a sleeping screen or a reload), and never twice for the same time.
+  function checkAdhan() {
+    var snapshot = state.snapshots.prayer;
+    var d = snapshot && snapshot.data;
+    if (!adhanOn() || !d || !d.hasAdhan) return;
+    var now = Date.now();
+    d.times.forEach(function (t) {
+      var late = now - new Date(t.time).getTime();
+      var key = t.name + ' ' + t.time;
+      if (!t.isPrayer || late < 0 || late > 180000 || stored('adhan-played') === key) return;
+      stored('adhan-played', key);
+      playAdhan(t.name);
+    });
+    if (adhan.blocked && !adhanPlaying() && !d.times.some(function (t) { var late = now - new Date(t.time).getTime(); return t.name === adhan.blocked && late >= 0 && late < 600000; })) {
+      adhan.blocked = null;
+      rerender('prayer');
+    }
+  }
+  setInterval(checkAdhan, 5000);
+
+  function adhanClick() {
+    if (adhanPlaying()) { adhan.audio.pause(); rerender('prayer'); return; }
+    if (adhan.blocked) { playAdhan(adhan.blocked); return; }
+    var on = !adhanOn();
+    stored('adhan', on ? 'on' : 'off');
+    if (on) unlockAudio();
+    rerender('prayer');
+  }
+  ['click', 'keydown', 'touchend'].forEach(function (type) {
+    document.addEventListener(type, function () { if (adhanOn()) unlockAudio(); }, true);
+  });
+
   // ---------- reminders and shopping list (mobile) ----------
   // The server pushes the changed tile to every screen. If live push is down, reload this page's copy instead.
   function send(method, path, body) {
@@ -366,8 +453,9 @@
   };
 
   document.addEventListener('click', function (e) {
-    var target = e.target.closest ? e.target.closest('[data-complete], [data-shop]') : null;
+    var target = e.target.closest ? e.target.closest('[data-complete], [data-shop], [data-adhan]') : null;
     if (!target) return;
+    if (target.hasAttribute('data-adhan')) { adhanClick(); return; }
     var reminder = target.getAttribute('data-complete');
     if (reminder) { send('POST', 'api/reminders/' + encodeURIComponent(reminder) + '/complete').catch(function () {}); return; }
     var action = shopActions[target.getAttribute('data-shop')];
