@@ -85,15 +85,21 @@ h2 .source { font-weight: 400; font-size: .8em; opacity: .7; margin-left: .4em; 
 .tile.not-configured .body { color: var(--text-2); font-size: .9em; }
 .tile.not-configured { opacity: .75; }
 
+/* The calendar only shows once a calendar link is set up (the page adds .has-calendar). */
+.tile-calendar { display: none; }
+body.has-calendar .tile-calendar { display: block; }
+
 @media (min-width: 720px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile-transit, .tile-price { grid-column: span 2; }
+  .tile-transit, .tile-weather, .tile-price, .tile-calendar { grid-column: span 2; }
 }
 
 @media (min-width: 1200px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tile-transit { grid-column: span 1; grid-row: span 2; }
-  .tile-price { grid-column: span 2; }
+  .tile-weather, .tile-price { grid-column: span 2; }
+  .tile-consumption { grid-column: span 3; }
+  body.has-calendar .tile-consumption { grid-column: span 1; }
 }
 
 /* ---------- TV / kiosk: ?view=tv ---------- */
@@ -108,6 +114,12 @@ body.tv .reminder-form { display: none; }
 body.tv .grid {
   grid-template-columns: 1.1fr 1fr 1fr 1fr;
   grid-template-areas:
+    "transit weather weather weather"
+    "transit price price price"
+    "transit reminders shopping waste";
+}
+body.tv.has-calendar .grid {
+  grid-template-areas:
     "transit calendar weather weather"
     "transit price price price"
     "transit reminders shopping waste";
@@ -119,23 +131,24 @@ body.tv .tile-price { grid-area: price; }
 body.tv .tile-reminders { grid-area: reminders; }
 body.tv .tile-shopping { grid-area: shopping; }
 body.tv .tile-waste { grid-area: waste; }
-body.tv .tile-consumption, body.tv .tile-camera { display: none; }
+body.tv .tile-consumption { display: none; grid-area: consumption; }
 body.tv.has-consumption .tile-consumption { display: block; }
-body.tv.has-camera .tile-camera { display: block; }
-body.tv.has-consumption .grid, body.tv.has-camera .grid {
+body.tv.has-consumption .grid {
   grid-template-columns: 1.1fr 1fr 1fr 1fr 1fr;
+  grid-template-areas:
+    "transit weather weather weather weather"
+    "transit price price price price"
+    "transit reminders shopping waste consumption";
+}
+body.tv.has-consumption.has-calendar .grid {
   grid-template-areas:
     "transit calendar calendar weather weather"
     "transit price price price price"
-    "transit reminders shopping waste extra";
+    "transit reminders shopping waste consumption";
 }
-body.tv.has-consumption .tile-consumption { grid-area: extra; }
-body.tv.has-camera .tile-camera { grid-area: extra; }
-body.tv.has-camera.has-consumption .tile-consumption { display: none; }
 
 /* ---------- Night ---------- */
 body.night { filter: brightness(.35) saturate(.6); }
-body.night .tile-camera { display: none; }
 
 /* ---------- Transit ---------- */
 .stop + .stop { margin-top: 1em; }
@@ -171,6 +184,9 @@ body.night .tile-camera { display: none; }
 .hour .h { color: var(--text-2); font-size: .8em; }
 .hour .i { font-size: 1.4em; line-height: 1.4; }
 .hour .t { font-variant-numeric: tabular-nums; }
+.hour .f { color: var(--text-2); font-size: .75em; min-height: 1.1em; font-variant-numeric: tabular-nums; }
+.hours-note { font-size: .75em; margin-top: .1em; }
+.weather-now .feels { color: var(--text); font-size: .9em; }
 .hour .p { color: var(--accent); font-size: .75em; min-height: 1.1em; }
 .days { margin-top: .6em; border-top: 1px solid var(--surface-2); padding-top: .5em; }
 .wday { display: grid; grid-template-columns: 3.5em 2em 1fr auto; gap: .5em; align-items: center; padding: .15em 0; }
@@ -243,13 +259,12 @@ body.tv .shop-item button, body.tv .shop-checked { display: none; }
 .reminder-form input[name=text] { flex: 1 1 10em; min-width: 0; }
 .reminder-form button { background: var(--accent); border-color: var(--accent); cursor: pointer; }
 
-/* ---------- Consumption, waste, camera ---------- */
+/* ---------- Consumption, waste ---------- */
 .big { font-size: 2.2em; font-weight: 300; font-variant-numeric: tabular-nums; }
 .big small { font-size: .45em; color: var(--text-2); margin-left: .2em; }
 .pickup { display: grid; grid-template-columns: 1.6em 1fr auto; gap: .5em; padding: .25em 0; }
 .pickup .when { color: var(--text-2); }
 .pickup.soon .when { color: var(--warning); font-weight: 600; }
-.camera-img { width: 100%; border-radius: 10px; display: block; background: #000; aspect-ratio: 16 / 9; object-fit: cover; }
 
 /* TV fit: trim the long lists so every tile fits its cell without scrolling. */
 body.tv .chart { height: 4.6em; }

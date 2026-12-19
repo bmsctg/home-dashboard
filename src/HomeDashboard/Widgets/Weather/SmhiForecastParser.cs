@@ -36,6 +36,7 @@ internal static class SmhiForecastParser
                 WindSpeed: Read(data, "wind_speed"),
                 WindGust: Read(data, "wind_speed_of_gust"),
                 PrecipitationMean: Read(data, "precipitation_amount_mean"),
+                RelativeHumidity: Read(data, "relative_humidity"),
                 Symbol: symbol is null ? null : (int)symbol.Value));
         }
 

@@ -10,7 +10,7 @@ namespace HomeDashboard.Tests.Integration;
 public sealed class DashboardEndpointTests(DashboardFactory factory) : IClassFixture<DashboardFactory>
 {
     private static readonly string[] AllWidgets =
-        ["alerts", "calendar", "camera", "consumption", "electricity-price", "prayer", "reminders", "shopping", "today", "transit", "waste", "weather"];
+        ["alerts", "calendar", "consumption", "electricity-price", "prayer", "reminders", "shopping", "today", "transit", "waste", "weather"];
 
     [Fact]
     public async Task Serves_the_page_and_health()
@@ -119,16 +119,6 @@ public sealed class DashboardEndpointTests(DashboardFactory factory) : IClassFix
         await client.PostAsJsonAsync("/api/shopping", new NewShoppingItem("Pushed bananas"), ct);
 
         await pushed.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
-    }
-
-    [Fact]
-    public async Task Camera_without_configuration_is_404()
-    {
-        using var client = factory.CreateClient();
-
-        var response = await client.GetAsync(new Uri("/api/camera/snapshot", UriKind.Relative), TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

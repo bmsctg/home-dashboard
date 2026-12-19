@@ -1,5 +1,4 @@
 using HomeDashboard.Core;
-using HomeDashboard.Widgets.Camera;
 using HomeDashboard.Widgets.Prayer;
 using HomeDashboard.Widgets.Reminders;
 using HomeDashboard.Widgets.Shopping;
@@ -21,7 +20,6 @@ internal static class EndpointRouteBuilderExtensions
         api.MapGet("/widgets/{key}", (string key, IWidgetStore store) =>
             store.Find(key) is { } snapshot ? Results.Ok(snapshot) : Results.NotFound());
 
-        api.MapCameraEndpoints();
         api.MapAdhanEndpoints();
         api.MapReminderEndpoints();
         api.MapShoppingListEndpoints();
@@ -41,20 +39,6 @@ internal static class EndpointRouteBuilderExtensions
             return files.Find(fajr: kind == "fajr") is { } file
                 ? Results.File(file.Path, file.ContentType, lastModified: File.GetLastWriteTimeUtc(file.Path), enableRangeProcessing: true)
                 : Results.NotFound();
-        });
-
-    private static void MapCameraEndpoints(this RouteGroupBuilder api) =>
-        api.MapGet("/camera/snapshot", async (ICameraSnapshotSource camera, CancellationToken cancellationToken) =>
-        {
-            try
-            {
-                var frame = await camera.GetFrameAsync(cancellationToken).ConfigureAwait(false);
-                return frame is null ? Results.NotFound() : Results.File(frame.Bytes, frame.ContentType);
-            }
-            catch (HttpRequestException)
-            {
-                return Results.StatusCode(StatusCodes.Status502BadGateway);
-            }
         });
 
     private static void MapReminderEndpoints(this RouteGroupBuilder api)

@@ -6,8 +6,9 @@ public sealed record WeatherReport(
     IReadOnlyList<WeatherHour> Hourly,
     IReadOnlyList<WeatherDay> Daily);
 
-public sealed record WeatherNow(double? Temperature, double? WindSpeed, double? WindGust, int? Symbol, string Description, string Icon);
+/// <param name="FeelsLike">Wind chill or heat index; the air temperature when neither applies.</param>
+public sealed record WeatherNow(double? Temperature, double? FeelsLike, double? WindSpeed, double? WindGust, int? Symbol, string Description, string Icon);
 
-public sealed record WeatherHour(DateTimeOffset Time, double? Temperature, double? Precipitation, int? Symbol, string Icon);
+public sealed record WeatherHour(DateTimeOffset Time, double? Temperature, double? FeelsLike, double? Precipitation, int? Symbol, string Icon);
 
 public sealed record WeatherDay(DateOnly Date, double? Min, double? Max, double Precipitation, int? Symbol, string Icon);

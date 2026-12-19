@@ -2,7 +2,6 @@ using HomeDashboard.Configuration;
 using HomeDashboard.Core;
 using HomeDashboard.Widgets.Alerts;
 using HomeDashboard.Widgets.Calendar;
-using HomeDashboard.Widgets.Camera;
 using HomeDashboard.Widgets.Consumption;
 using HomeDashboard.Widgets.Electricity;
 using HomeDashboard.Widgets.Prayer;
@@ -57,7 +56,6 @@ internal static class ServiceCollectionExtensions
             .AddRemindersWidget()
             .AddShoppingListWidget()
             .AddWasteWidget(configuration)
-            .AddCameraWidget(configuration)
             .AddAlertsWidget();
     }
 
@@ -160,12 +158,6 @@ internal static class ServiceCollectionExtensions
         return services.AddSingleton<IWidgetProvider, WasteProvider>();
     }
 
-    private static IServiceCollection AddCameraWidget(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddValidatedOptions<CameraOptions>(configuration, CameraOptions.SectionName);
-        services.AddDashboardHttpClient<ICameraSnapshotSource, HttpCameraSnapshotSource>((_, _) => { });
-        return services.AddSingleton<IWidgetProvider, CameraProvider>();
-    }
 
     private static IServiceCollection AddAlertsWidget(this IServiceCollection services)
     {

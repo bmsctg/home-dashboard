@@ -1,7 +1,7 @@
 # Home dashboard
 
 A self-hosted dashboard for the TV and phones: SL departures, calendar, SMHI weather, electricity spot prices with
-the cheapest hours, reminders, a shared shopping list, power use, waste collection, a camera tile, sunrise and sunset, the week number,
+the cheapest hours, reminders, a shared shopping list, power use, waste collection, sunrise and sunset, the week number,
 alert banners and night dimming. It runs as a Windows service on the same laptop as the TV MCP server, and Claude can
 put it on the TV with the `show_dashboard` tool.
 
@@ -13,31 +13,30 @@ put it on the TV with the `show_dashboard` tool.
 | --- | --- | --- | --- |
 | Departures | SL Transport API (Trafiklab), `transport.integration.sl.se/v1` | No | 30 s |
 | Weather | SMHI open data, point forecast SNOW1gv1 (`snow1g/version/1`) | No | 15 min |
-| Calendar | Private iCal (ICS) links from Outlook and Google | The link is the secret | 10 min |
+| Calendar | Private iCal (ICS) links from Outlook and Google. Hidden until a link is set | The link is the secret | 10 min |
 | Electricity price | elprisetjustnu.se, Nord Pool day-ahead, 15-minute prices averaged per hour | No | 5 min |
 | Reminders | Local JSON file, editable from the phone and by Claude | No | on change |
 | Shopping list | Local JSON file shared by the family: add, check off and remove from any phone; live on the TV | No | on change |
 | Power use | HomeWizard P1 meter on the LAN (`/api/v1/data`): now, today, this week, this month | No | 10 s |
 | Waste collection | SRV återvinning pickup calendar by address (Exempelvägen 10, Tungelsta), or manual schedules | No | 1 h |
-| Camera | Any JPEG snapshot URL (go2rtc for RTSP cameras), proxied by the server | Depends | 5 s |
 | Header | Clock, date, ISO week, sunrise and sunset (computed locally), current weather | No | 1 min |
 | Prayer times | Today's times from IFIS (islamiskaforbundet.se/bonetider) in the header, current prayer highlighted | No | 1 min (page re-read every 6 h) |
 | Alerts | Rules over the other tiles: cancelled or late trains, expensive power now or soon, cheapest window starting, frost, severe weather, bins tomorrow, overdue reminders | No | 30 s |
 
-Night mode dims the screen between `Display:NightStart` and `Display:NightEnd` (22:30–06:30 by default) and hides the
-camera. `?night=off` disables it for one screen.
+Night mode dims the screen between `Display:NightStart` and `Display:NightEnd` (22:30–06:30 by default) .
+`?night=off` disables it for one screen.
 
 ## Design
 
 ```
                        ┌──────────────── HomeDashboard (Windows service, :5124) ─────────────────┐
  SL / SMHI / elpris /  │  IWidgetProvider (one per tile) ──► WidgetRefreshService ──► IWidgetStore │
- ICS / meter / camera ─┼─►  Transit, Weather, Calendar,      (loop per provider,     (latest       │
+ ICS / meter ──────────┼─►  Transit, Weather, Calendar,      (loop per provider,     (latest       │
                        │    ElectricityPrice, Consumption,    timeout, stale-on-      snapshot)    │
-                       │    Reminders, Waste, Camera,         error, on-demand            │        │
+                       │    Reminders, Waste,                 error, on-demand            │        │
                        │    Today, Alerts (IAlertRule[])      trigger)                    ▼        │
                        │                                                  IWidgetPublisher (SignalR)│
-                       │  REST: /api/widgets, /api/reminders, /api/shopping, /api/camera/snapshot   │
+                       │  REST: /api/widgets, /api/reminders, /api/shopping                         │
                        │  NetworkAccessMiddleware: loopback, LAN, Tailscale only                    │
                        └──────────────────────────────────────────────────────────────────────────┘
                                 ▲ reminders API (localhost)                     ▲ http://<laptop-ip>:5124/?view=tv
@@ -56,7 +55,7 @@ camera. `?night=off` disables it for one screen.
 - **Pure logic is separate from I/O**: price analysis (`PriceAnalyzer`), SMHI parsing and condensing, ICS expansion,
   SL mapping, the solar calculator and the alert rules are static or stateless and fully unit-tested.
 - **Typed HTTP clients** use the standard resilience pipeline (retry, circuit breaker, timeouts) and a generic
-  User-Agent. Calendar and camera URLs are never logged, since the URL is the secret.
+  User-Agent. Calendar URLs are never logged, since the URL is the secret.
 - **Strategy for the meter** (`IConsumptionSource`), chosen by `Consumption:Source`.
 - **Alerts are open for extension**: implement `IAlertRule` and register it.
 
@@ -112,6 +111,10 @@ startup, so you do not need to look up ids.
 
 No key. Uses `Home:Latitude/Longitude` and the SNOW1gv1 point forecast (the old PMP3gv2 API was retired on
 31 March 2026). `Weather:HourlyCount` and `DailyCount` control how much is shown.
+
+- **Feels like.** SMHI's forecast has no "feels like" value, so it is calculated from temperature, wind and humidity:
+  wind chill at 10 °C and below with some wind (the JAG/TI formula SMHI uses), and the heat index from 27 °C when it
+  is humid. It shows under the current temperature, and as a small number under each hour, only when it differs.
 
 ### Calendar (Outlook and Google)
 
@@ -269,18 +272,6 @@ use one you are allowed to use. A **🔕 Adhan off** button then appears next to
 - Browsers only allow sound once someone has used the page. A tap or a TV remote key press after loading is enough. If
   a screen was not touched, it shows **🔊 Play adhan** at prayer time instead; press it to play.
 
-### Camera (ieGeek)
-
-**Placeholder.** Browsers cannot play RTSP, so put [go2rtc](https://github.com/AlexxIT/go2rtc) (one exe, runs as a
-service) between the camera and the dashboard:
-
-1. In go2rtc's `go2rtc.yaml`: `streams: { door: rtsp://USER:PASS@CAMERA_IP:554/<path> }`. The RTSP path depends on
-   the ieGeek model; check the camera's app or manual (many use `/live/ch0` or `/onvif1`).
-2. Set `Camera:SnapshotUrl` = `http://127.0.0.1:1984/api/frame.jpeg?src=door` (install script: `-CameraSnapshotUrl`).
-3. Optional: `Camera:LiveUrl` = go2rtc's `stream.html?src=door` page, opened when the tile is tapped.
-
-The dashboard fetches frames server-side, so camera credentials never reach the browser and the camera does not need to
-be reachable from the phone.
 
 ## 1. Run it locally
 
@@ -347,7 +338,7 @@ an authenticating proxy (Cloudflare Access, or OAuth) first.
 - Access is limited by client address (loopback, private LANs, Tailscale ranges), and by the firewall rule to the
   Private profile. Anyone on the home Wi-Fi or the tailnet can see the dashboard and change reminders and the shopping list; there are
   no other write actions.
-- Calendar ICS links and the camera URL are secrets. They are kept in the service's registry environment, never in
+- Calendar ICS links are secrets. They are kept in the service's registry environment, never in
   `appsettings.json`, and never logged.
 - The TV MCP `show_dashboard` tool only opens the configured URL. The model cannot make the TV open any other page.
 - The service runs as LocalService and can write only its data folder.
@@ -362,7 +353,6 @@ an authenticating proxy (Cloudflare Access, or OAuth) first.
 | SMHI SNOW1gv1 parameter names (`air_temperature`, `symbol_code`, `precipitation_amount_mean`, `wind_speed_of_gust`) and that symbol codes still mean what Wsymb2 1–27 meant | `SmhiForecastParser`, `WeatherSymbols` | Check the tile on first run; a renamed field shows as `–` |
 | SL departure `forecast` query parameter (minutes ahead) | `SlTransportClient` | Unknown parameters are ignored by the API, so at worst the default window applies |
 | SRV's response shape (`results[].containers[].contentType` and `calendars[].startDate`), taken from a maintained Home Assistant integration that tests a Tungelsta address; not called from here because the build machine cannot reach srvatervinning.se | `SrvWasteScheduleSource` | Check the tile on first run; it says if the address is not found |
-| Camera | `Camera` | Placeholder until you add your camera |
 
 ## Tests
 

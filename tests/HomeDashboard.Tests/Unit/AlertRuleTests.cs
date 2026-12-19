@@ -70,11 +70,11 @@ public sealed class AlertRuleTests
     public void Weather_alerts_on_severe_symbols_and_frost_after_mild_weather()
     {
         Put(WeatherProvider.WidgetKey, new WeatherReport(
-            new WeatherNow(2, 3, 5, 3, "x", "x"),
+            new WeatherNow(2, null, 3, 5, 3, "x", "x"),
             [
-                new WeatherHour(TestClock.Local(8), 1, 0, 3, "x"),
-                new WeatherHour(TestClock.Local(9), -1, 0, 6, "x"),
-                new WeatherHour(TestClock.Local(10), -2, 4, 27, "x"),
+                new WeatherHour(TestClock.Local(8), 1, null, 0, 3, "x"),
+                new WeatherHour(TestClock.Local(9), -1, null, 0, 6, "x"),
+                new WeatherHour(TestClock.Local(10), -2, null, 4, 27, "x"),
             ],
             []));
 

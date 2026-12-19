@@ -36,6 +36,10 @@
     return v.lastStop ? 'Between ' + v.lastStop + ' and ' + v.nextStop + ' · ' + next : 'On its way to ' + next;
   }
 
+  // Feels like (wind chill or heat index); shown only when it rounds to a different whole degree.
+  function differs(w) { return w.feelsLike != null && w.temperature != null && Math.round(w.feelsLike) !== Math.round(w.temperature); }
+  function feelsLike(w) { return differs(w) ? '<br><span class="feels">Feels like ' + num(w.feelsLike, 0) + '°</span>' : ''; }
+
   // ---------- renderers (data -> HTML) ----------
   var renderers = {
     today: function (d) {
@@ -99,6 +103,7 @@
     },
 
     calendar: function (d) {
+      document.body.classList.add('has-calendar');
       if (!d.events.length) return '<div class="muted">Nothing planned this week 🎉</div>';
       var days = [], byDay = {};
       d.events.forEach(function (e) {
@@ -130,19 +135,20 @@
     weather: function (d) {
       var now = d.now;
       $('#weather-now').innerHTML = '<span class="icon">' + now.icon + '</span><span class="temp">' + num(now.temperature, 0) +
-        '°</span><span class="desc">' + esc(now.description) + '<br><span class="muted">💨 ' + num(now.windSpeed, 0) +
+        '°</span><span class="desc">' + esc(now.description) + feelsLike(now) + '<br><span class="muted">💨 ' + num(now.windSpeed, 0) +
         (now.windGust ? '–' + num(now.windGust, 0) : '') + ' m/s</span></span>';
 
       var hours = '<div class="hours">' + d.hourly.map(function (h) {
         return '<div class="hour"><div class="h">' + hour(h.time) + '</div><div class="i">' + h.icon + '</div><div class="t">' +
-          num(h.temperature, 0) + '°</div><div class="p">' + (h.precipitation > 0.05 ? num(h.precipitation, 1) : '') + '</div></div>';
+          num(h.temperature, 0) + '°</div><div class="f">' + (differs(h) ? num(h.feelsLike, 0) + '°' : '') + '</div><div class="p">' + (h.precipitation > 0.05 ? num(h.precipitation, 1) : '') + '</div></div>';
       }).join('') + '</div>';
+      var feels = d.hourly.some(differs) ? '<div class="hours-note muted">Small number: feels like</div>' : '';
       var days = '<div class="days">' + d.daily.map(function (day) {
         return '<div class="wday"><span class="name">' + esc(weekday(dateOnly(day.date))) + '</span><span>' + day.icon +
           '</span><span class="range">' + num(day.min, 0) + '° / ' + num(day.max, 0) + '°</span><span class="rain">' +
           (day.precipitation > 0 ? num(day.precipitation, 1) + ' mm' : '') + '</span></div>';
       }).join('') + '</div>';
-      return hours + days;
+      return hours + feels + days;
     },
 
     'electricity-price': function (d) {
@@ -235,13 +241,6 @@
         return '<div class="pickup' + (p.daysUntil <= 1 ? ' soon' : '') + '"><span>' + esc(p.icon) + '</span><span>' + esc(p.name) +
           '</span><span class="when">' + esc(when) + '</span></div>';
       }).join('');
-    },
-
-    camera: function (d) {
-      document.body.classList.add('has-camera');
-      cameraTimer(d.refreshSeconds);
-      var img = '<img class="camera-img" alt="' + esc(d.name) + '" src="' + esc(d.snapshotPath) + '?t=' + Date.now() + '">';
-      return d.liveUrl ? '<a href="' + esc(d.liveUrl) + '" target="_blank" rel="noopener">' + img + '</a>' : img;
     }
   };
 
@@ -296,15 +295,6 @@
     var s = state.night.start.slice(0, 5), e = state.night.end.slice(0, 5);
     var night = s < e ? now >= s && now < e : now >= s || now < e;
     document.body.classList.toggle('night', night);
-  }
-
-  var cameraInterval = null;
-  function cameraTimer(seconds) {
-    if (cameraInterval) return;
-    cameraInterval = setInterval(function () {
-      var img = $('.camera-img');
-      if (img && !document.body.classList.contains('night')) img.src = img.src.replace(/t=\d+/, 't=' + Date.now());
-    }, Math.max(1, seconds) * 1000);
   }
 
   setInterval(tick, 5000);

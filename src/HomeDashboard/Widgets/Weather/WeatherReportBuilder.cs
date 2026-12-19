@@ -19,15 +19,18 @@ internal static class WeatherReportBuilder
         var current = upcoming[0];
         var hourly = upcoming
             .Take(hourlyCount)
-            .Select(s => new WeatherHour(clock.ToLocal(s.Time), s.Temperature, s.PrecipitationMean, s.Symbol, WeatherSymbols.Icon(s.Symbol)))
+            .Select(s => new WeatherHour(clock.ToLocal(s.Time), s.Temperature, FeelsLike(s), s.PrecipitationMean, s.Symbol, WeatherSymbols.Icon(s.Symbol)))
             .ToList();
 
         return new WeatherReport(
-            new WeatherNow(current.Temperature, current.WindSpeed, current.WindGust, current.Symbol,
+            new WeatherNow(current.Temperature, FeelsLike(current), current.WindSpeed, current.WindGust, current.Symbol,
                 WeatherSymbols.Describe(current.Symbol), WeatherSymbols.Icon(current.Symbol)),
             hourly,
             BuildDays(steps, clock, dailyCount));
     }
+
+    private static double? FeelsLike(SmhiForecastStep step) =>
+        ApparentTemperature.FeelsLike(step.Temperature, step.WindSpeed, step.RelativeHumidity);
 
     private static List<WeatherDay> BuildDays(IReadOnlyList<SmhiForecastStep> steps, HomeClock clock, int dailyCount)
     {

@@ -7,4 +7,5 @@ internal sealed record SmhiForecastStep(
     double? WindSpeed,
     double? WindGust,
     double? PrecipitationMean,
+    double? RelativeHumidity,
     int? Symbol);
