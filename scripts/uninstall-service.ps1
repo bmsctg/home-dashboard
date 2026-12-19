@@ -14,6 +14,7 @@ if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
 }
 Get-NetFirewallRule -DisplayName "$ServiceName (TCP $Port)" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 if (Get-Command tailscale -ErrorAction SilentlyContinue) {
-    tailscale serve --https=$TailscaleHttpsPort off 2>$null
+    # Fails when nothing is served on that port; that is fine.
+    try { tailscale serve --https=$TailscaleHttpsPort off 2>$null } catch { }
 }
 Write-Host "Removed '$ServiceName'. The data folder (reminders) was kept." -ForegroundColor Green

@@ -294,6 +294,28 @@ Open <http://127.0.0.1:5124/> (phone layout) and <http://127.0.0.1:5124/?view=tv
 
 ## 2. Install as a Windows service
 
+### On any Windows PC, with one command
+
+Nothing needs to be installed first. Open **PowerShell as administrator** (Start → type *PowerShell* → *Run as
+administrator*) and paste:
+
+```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; irm https://raw.githubusercontent.com/bmsctg/home-dashboard/main/scripts/setup.ps1 | iex
+```
+
+[`scripts/setup.ps1`](scripts/setup.ps1) downloads the code and a private copy of the .NET SDK into
+`C:\HomeDashboardSetup`, asks for the address used for waste collection dates, and offers to download the Madinah
+adhan recordings, set the home network to Private (so the TV can connect), keep the PC awake, and add the dashboard
+to your tailnet if Tailscale is installed. Then it installs the service as described below. The first run takes
+10–20 minutes on an older PC.
+
+**To update later, run the same command again.** It builds the latest version, keeps the previous one in
+`C:\Services\HomeDashboard.previous` and puts it back automatically if the new one does not start. Reminders, the
+shopping list and settings are kept.
+
+### From a clone
+
+
 From an **elevated** PowerShell:
 
 ```powershell
