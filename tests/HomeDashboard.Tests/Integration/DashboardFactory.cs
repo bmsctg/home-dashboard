@@ -15,6 +15,8 @@ public sealed class DashboardFactory : WebApplicationFactory<Program>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        // Not Development: that would load the developer's user secrets (real plugs, calendar links) into tests.
+        builder.UseEnvironment("Testing");
         builder.UseSetting("Storage:DataDirectory", _dataDirectory);
         builder.UseSetting("Transit:BaseUrl", "http://127.0.0.1:9/");
         builder.UseSetting("Weather:BaseUrl", "http://127.0.0.1:9/");

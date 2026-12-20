@@ -10,7 +10,7 @@ namespace HomeDashboard.Tests.Integration;
 public sealed class DashboardEndpointTests(DashboardFactory factory) : IClassFixture<DashboardFactory>
 {
     private static readonly string[] AllWidgets =
-        ["alerts", "calendar", "consumption", "electricity-price", "prayer", "reminders", "shopping", "today", "transit", "waste", "weather"];
+        ["alerts", "calendar", "consumption", "electricity-price", "plugs", "prayer", "reminders", "shopping", "today", "transit", "waste", "weather"];
 
     [Fact]
     public async Task Serves_the_page_and_health()

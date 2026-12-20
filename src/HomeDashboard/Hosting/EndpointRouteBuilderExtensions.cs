@@ -1,4 +1,5 @@
 using HomeDashboard.Core;
+using HomeDashboard.Widgets.Plugs;
 using HomeDashboard.Widgets.Prayer;
 using HomeDashboard.Widgets.Reminders;
 using HomeDashboard.Widgets.Shopping;
@@ -23,6 +24,7 @@ internal static class EndpointRouteBuilderExtensions
         api.MapAdhanEndpoints();
         api.MapReminderEndpoints();
         api.MapShoppingListEndpoints();
+        api.MapPlugEndpoints();
 
         return endpoints;
     }

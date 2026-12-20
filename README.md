@@ -18,6 +18,7 @@ put it on the TV with the `show_dashboard` tool.
 | Reminders | Local JSON file, editable from the phone and by Claude | No | on change |
 | Shopping list | Local JSON file shared by the family: add, check off and remove from any phone; live on the TV | No | on change |
 | Power use | HomeWizard P1 meter on the LAN (`/api/v1/data`): now, today, this week, this month | No | 10 s |
+| Smart plugs | Tuya Wi-Fi plugs on the LAN (local protocol 3.3/3.4, no cloud): switch on/off, power, today, this month. Hidden until plugs are set up | Each plug's local key | 10 s |
 | Waste collection | SRV återvinning pickup calendar by address (Exempelvägen 10, Tungelsta), or manual schedules | No | 1 h |
 | Header | Clock, date, ISO week, sunrise and sunset (computed locally), current weather | No | 1 min |
 | Prayer times | Today's times from IFIS (islamiskaforbundet.se/bonetider) in the header, current prayer highlighted | No | 1 min (page re-read every 6 h) |
@@ -211,6 +212,45 @@ router so its address stays the same.
 Other meters fit behind `IConsumptionSource` the same way: Tibber Pulse (GraphQL API with a token), Homey or Home
 Assistant (their local APIs). Most grid operators have no public API.
 
+### Smart plugs (Tuya)
+
+Switches Tuya / Smart Life Wi-Fi plugs and shows what they use, directly over the home network: no Tuya cloud,
+instant, and it keeps working without internet. Protocol 3.3 and 3.4 plugs are supported (most plugs sold until 2024).
+
+**Set up:** every plug has a secret 16-character *local key*, which the Smart Life app does not show. Get it once
+from a free Tuya developer account (iot.tuya.com: create a *Smart Home* cloud project in your app's data center,
+link your app under *Devices → Link App Account* by scanning the QR code, then *API Explorer → Device Management →
+Query Device Details* shows `local_key` for each device id), or with
+[tinytuya](https://github.com/jasonacox/tinytuya)'s `python -m tinytuya wizard`. Then, on the dashboard PC:
+
+```powershell
+# Installed service (PowerShell as administrator): stores the keys in the service's settings and restarts it
+.\scripts\set-plug-keys.ps1
+# Running from source (run-local.ps1): stores them in your user secrets
+.\scripts\set-plug-keys.ps1 -UserSecrets
+# Either way, -DevicesJson <path> reads names and keys from tinytuya's devices.json instead of asking
+```
+
+It finds the plugs on the network, asks for a name and the key of each (typed hidden), and saves them with the
+plug's current address. Removing a plug from the app and adding it again gives it a new key: run it again then.
+
+The tile shows, per plug:
+
+- **On/off switch** on phones and tablets. The TV only shows *On* / *Off*, so a stray remote press cannot cut power.
+- **Power now**, current and voltage, every 10 seconds.
+- **Today** and **This month** in kWh. Plugs keep no history, so this is power added up over time while the dashboard
+  reads them, stored in `plug-energy.json` in the data folder; *Counting since …* shows until a whole month is
+  covered. Gaps over 2 minutes (plug unplugged, dashboard stopped) count as unknown, not as use.
+- Plugs without a meter (switch only) say *No energy meter*.
+
+The service follows each plug's own broadcasts (UDP 6666/6667), so a new address from the router is picked up by
+itself; the helper adds a firewall rule for those, from the local network on the Private profile only. Plugs only
+accept a few connections at a time: if one shows *Not reachable* while the Smart Life app works, close other local
+tools (Home Assistant, tinytuya scripts) that keep a connection open. Plugs using another data-point layout can set
+`Plugs:SwitchDp`, `PowerDp`, `CurrentDp` and `VoltageDp` (defaults 1, 19, 18, 20).
+
+`POST /api/plugs/{id}/on` and `/off` switch a plug from scripts.
+
 ### Waste collection
 
 Collection days come from **SRV återvinning**, which collects waste in Haninge (also Huddinge, Botkyrka, Nynäshamn
@@ -364,10 +404,10 @@ an authenticating proxy (Cloudflare Access, or OAuth) first.
 ## Security notes
 
 - Access is limited by client address (loopback, private LANs, Tailscale ranges), and by the firewall rule to the
-  Private profile. Anyone on the home Wi-Fi or the tailnet can see the dashboard and change reminders and the shopping list; there are
-  no other write actions.
-- Calendar ICS links are secrets. They are kept in the service's registry environment, never in
-  `appsettings.json`, and never logged.
+  Private profile. Anyone on the home Wi-Fi or the tailnet can see the dashboard, change reminders and the shopping
+  list, and switch the smart plugs; there are no other write actions.
+- Calendar ICS links and the plugs' local keys are secrets. They are kept in the service's registry environment,
+  never in `appsettings.json`, and never logged.
 - The TV MCP `show_dashboard` tool only opens the configured URL. The model cannot make the TV open any other page.
 - The service runs as LocalService and can write only its data folder.
 

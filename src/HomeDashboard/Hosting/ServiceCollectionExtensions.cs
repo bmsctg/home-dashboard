@@ -4,6 +4,7 @@ using HomeDashboard.Widgets.Alerts;
 using HomeDashboard.Widgets.Calendar;
 using HomeDashboard.Widgets.Consumption;
 using HomeDashboard.Widgets.Electricity;
+using HomeDashboard.Widgets.Plugs;
 using HomeDashboard.Widgets.Prayer;
 using HomeDashboard.Widgets.Reminders;
 using HomeDashboard.Widgets.Shopping;
@@ -53,6 +54,7 @@ internal static class ServiceCollectionExtensions
             .AddCalendarWidget(configuration)
             .AddElectricityPriceWidget(configuration)
             .AddConsumptionWidget(configuration)
+            .AddPlugsWidget(configuration)
             .AddRemindersWidget()
             .AddShoppingListWidget()
             .AddWasteWidget(configuration)
@@ -125,6 +127,18 @@ internal static class ServiceCollectionExtensions
 
         services.AddSingleton<IMeterHistoryStore, JsonFileMeterHistoryStore>();
         return services.AddSingleton<IWidgetProvider, ConsumptionProvider>();
+    }
+
+    private static IServiceCollection AddPlugsWidget(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddValidatedOptions<PlugOptions>(configuration, PlugOptions.SectionName);
+        services.AddSingleton<TuyaDiscovery>();
+        services.AddSingleton<ITuyaDiscovery>(sp => sp.GetRequiredService<TuyaDiscovery>());
+        services.AddHostedService(sp => sp.GetRequiredService<TuyaDiscovery>());
+        services.AddSingleton<IPlugClient, TuyaPlugClient>();
+        services.AddSingleton<IPlugEnergyStore, JsonFilePlugEnergyStore>();
+        services.AddSingleton<PlugsProvider>();
+        return services.AddSingleton<IWidgetProvider>(sp => sp.GetRequiredService<PlugsProvider>());
     }
 
     private static IServiceCollection AddRemindersWidget(this IServiceCollection services)

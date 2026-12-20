@@ -235,6 +235,43 @@
         period('Today', d.today, hhmm) + period('This week', d.week, shortDate) + period('This month', d.month, shortDate) + '</div>';
     },
 
+    plugs: function (d) {
+      document.body.classList.add('has-plugs');
+      function watts(w) { return w == null ? '–' : w >= 1000 ? num(w / 1000, 2) + ' kW' : num(w, w < 10 ? 1 : 0) + ' W'; }
+      function kwh(v) { return num(v, v < 10 ? 2 : 1) + ' kWh'; }
+      var rows = d.plugs.map(function (p) {
+        var state = !p.online ? 'offline' : p.on ? 'on' : 'off';
+        var label = { offline: 'Offline', on: 'On', off: 'Off' }[state];
+        var toggle = p.online && p.on != null
+          ? '<button type="button" class="plug-switch' + (p.on ? ' on' : '') + '" data-plug="' + esc(p.id) + '" data-turn="' + (p.on ? 'off' : 'on') +
+            '" role="switch" aria-checked="' + p.on + '" aria-label="' + esc(p.name) + '"><span></span></button>'
+          : '';
+        var detail = [p.currentAmps != null ? num(p.currentAmps, 2) + ' A' : '', p.volts != null ? num(p.volts, 0) + ' V' : '']
+          .filter(Boolean).join(' · ');
+        var meter = !p.online
+          ? '<span class="plug-problem">' + esc(p.problem || 'Offline') + '</span>'
+          : p.hasMeter
+            ? '<span class="plug-w">' + watts(p.powerWatts) + '</span>' + (detail ? '<span class="plug-detail">' + detail + '</span>' : '')
+            : '<span class="plug-detail">No energy meter</span>';
+        var energy = p.hasMeter ? '<span class="plug-kwh">Today ' + kwh(p.todayKwh) + ' · Month ' + kwh(p.monthKwh) + '</span>' : '';
+        return '<div class="plug ' + state + '"><div class="plug-head"><span class="plug-name">' + esc(p.name) + '</span>' + toggle +
+          '<span class="plug-state">' + label + '</span></div><div class="plug-meter">' + meter + energy + '</div></div>';
+      }).join('');
+      // Energy counts only while the dashboard reads the plugs; say so until a whole month is covered.
+      var since = '';
+      if (d.trackedSince) {
+        var first = dateOnly(d.trackedSince), now = new Date();
+        if (first.getUTCFullYear() === now.getFullYear() && first.getUTCMonth() === now.getMonth() && first.getUTCDate() > 1) {
+          since = '<span class="since">Counting since ' + esc(fmt({ day: 'numeric', month: 'short' }).format(first)) + '</span>';
+        }
+      }
+      var metered = d.plugs.filter(function (p) { return p.hasMeter; }).length;
+      var total = metered > 1
+        ? '<div class="plug-total"><span>All: ' + watts(d.powerWatts) + '</span><span>Today ' + kwh(d.todayKwh) + '</span><span>Month ' + kwh(d.monthKwh) + '</span>' + since + '</div>'
+        : since ? '<div class="plug-total">' + since + '</div>' : '';
+      return rows + total;
+    },
+
     waste: function (d) {
       return d.upcoming.map(function (p) {
         var when = p.daysUntil === 0 ? 'Today' : p.daysUntil === 1 ? 'Tomorrow' : fmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(dateOnly(p.date));
@@ -414,7 +451,10 @@
 
   function slideTiles() {
     return Array.prototype.filter.call(document.querySelectorAll('.grid > .tile'), function (t) {
-      return t.getAttribute('data-widget') !== 'calendar' || document.body.classList.contains('has-calendar');
+      var key = t.getAttribute('data-widget');
+      if (key === 'calendar') return document.body.classList.contains('has-calendar');
+      if (key === 'plugs') return document.body.classList.contains('has-plugs');
+      return true;
     });
   }
 
@@ -537,9 +577,18 @@
   };
 
   document.addEventListener('click', function (e) {
-    var target = e.target.closest ? e.target.closest('[data-complete], [data-shop], [data-adhan]') : null;
+    var target = e.target.closest ? e.target.closest('[data-complete], [data-shop], [data-adhan], [data-plug]') : null;
     if (!target) return;
     if (target.hasAttribute('data-adhan')) { adhanClick(); return; }
+    var plug = target.getAttribute('data-plug');
+    if (plug) {
+      // The switch flips at once; the pushed tile confirms (or puts it back) a moment later.
+      target.disabled = true;
+      target.classList.toggle('on');
+      send('POST', 'api/plugs/' + encodeURIComponent(plug) + '/' + target.getAttribute('data-turn'))
+        .catch(function () { target.classList.toggle('on'); target.disabled = false; });
+      return;
+    }
     var reminder = target.getAttribute('data-complete');
     if (reminder) { send('POST', 'api/reminders/' + encodeURIComponent(reminder) + '/complete').catch(function () {}); return; }
     var action = shopActions[target.getAttribute('data-shop')];
